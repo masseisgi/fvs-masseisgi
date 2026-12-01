@@ -4761,7 +4761,7 @@ function render(){
     <button onclick="mgiIr('diario')"><span>📒</span>Diário</button>
   </div>
 
-  <section class="pi-atalho2"><button onclick="mgiLibLista()">🚧 Liberação de frente</button><button onclick="mgiRegistrosAbrir()">📚 Registros</button><button onclick="mgiRelatoriosMenu()">📄 Relatórios</button><button onclick="mgiFerramentas()">🧰 Ferramentas</button><button onclick="mgiMapaAbrir()">🗺️ Mapa da obra</button><button onclick="mgiMateriais()">📦 Materiais</button><button onclick="mgiDDS()">🎓 DDS</button><button onclick="mgiChat()">💬 Pergunte ao MGI</button></section>
+  <section class="pi-atalho2"><button onclick="mgiLibLista()">🚧 Liberação de frente</button><button onclick="mgiRegistrosAbrir()">📚 Registros</button><button onclick="mgiRelatoriosMenu()">📄 Relatórios</button><button onclick="mgiFerramentas()">🧰 Ferramentas</button><button onclick="mgiMapaAbrir()">🗺️ Mapa da obra</button><button onclick="mgiMateriais()">📦 Materiais</button><button onclick="mgiDDS()">🎓 DDS</button><button onclick="mgiChat()"><img src="sigi/pensativo.webp" alt="" style="height:22px;width:auto;vertical-align:-5px;margin-right:4px">Pergunte ao Sigi</button></section>
   <section class="pi-equipe"><div><b>👥 Equipe e empresa</b><span>${window.MGI_USER?(window.MGI_USER.role==="admin"?"Você é administrador":"Você é membro da equipe"):"Convide quem vai usar o app com você"}</span></div><div style="flex-direction:row;gap:6px"><button onclick="mgiEmpresaAbrir()" style="background:var(--bg);color:var(--text);border:1px solid var(--border)">Empresa</button><button onclick="mgiEquipeAbrir()">Equipe</button></div></section>
   ${vazio?`<div class="pi-vazio"><div style="font-size:2rem">📊</div><b>Os indicadores aparecem aqui</b><span>Salve uma FVS ou uma auditoria para ver as não conformidades, as ações e a evolução da obra.</span></div>`:`
   <section class="pi-agora">
@@ -6400,7 +6400,7 @@ DIÁRIOS (últimos):\n${dia||"nenhum"}
 LOCAIS DO PRÉDIO (edificação):\n${(state.locais||[]).filter(l=>(l.obraId||null)===o).slice(0,150).map(l=>{ const i=typeof mgiLocalInfo==="function"?mgiLocalInfo(l):null; return `- ${l.torre} ${l.tipo==="area"?l.unidade:(l.pav+"º "+l.unidade)}: ${i?i.sit:""}${i&&i.ncAb?", "+i.ncAb+" NC abertas":""}`; }).join("\n")||"nenhum"}`.slice(0,14000); }
 window.mgiChat=function(){ chatRender(); setTimeout(()=>{ const i=document.getElementById("ch-in"); if(i) i.focus(); },100); };
 function chatRender(esperando){ const sug=["Quais ações estão vencidas?","Qual a situação dos trechos?","Onde foi aplicado o lote do último tubo recebido?","Qual a tolerância de declividade em rede de esgoto?"];
-  modal(`<h3>💬 Pergunte ao MGI</h3><div class="ch-box" id="ch-box">${CHAT.length?CHAT.map(m=>`<div class="ch-m ${m.role}">${$e(m.content).replace(/\n/g,"<br>")}</div>`).join(""):`<p style="margin:0;color:var(--muted);font-size:.82rem">Pergunte sobre a obra (ações, trechos, materiais, liberações, documentos) ou sobre normas e boas práticas.</p><div class="ch-sug">${sug.map(s=>`<button onclick="mgiChatEnviar(${JSON.stringify(s).replace(/"/g,"&quot;")})">${s}</button>`).join("")}</div>`}${esperando?`<div class="ch-m assistant">Pensando...</div>`:""}</div>
+  modal(`<h3 class="ch-tit"><img src="sigi/pensativo.webp" alt="Sigi">Pergunte ao Sigi${(!window.mgiSigi||mgiSigi.cfg().voz!==false)?`<button type="button" class="sg-ouvir" onclick="mgiSigi.tocar('pergunte')">🔊</button>`:""}</h3><div class="ch-box" id="ch-box">${CHAT.length?CHAT.map(m=>`<div class="ch-m ${m.role}">${$e(m.content).replace(/\n/g,"<br>")}</div>`).join(""):`<p style="margin:0;color:var(--muted);font-size:.82rem">Pode perguntar! Eu olho os dados da obra (ações, trechos, materiais, liberações, documentos) e também respondo sobre normas e boas práticas.</p><div class="ch-sug">${sug.map(s=>`<button onclick="mgiChatEnviar(${JSON.stringify(s).replace(/"/g,"&quot;")})">${s}</button>`).join("")}</div>`}${esperando?`<div class="ch-m assistant">O Sigi está pensando...</div>`:""}</div>
    <div class="ch-in"><textarea id="ch-in" rows="2" placeholder="Escreva sua pergunta" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();mgiChatEnviar()}"></textarea><button class="ac5-save" onclick="mgiChatEnviar()">Enviar</button></div>
    <p style="margin:0;color:var(--muted);font-size:.7rem">Respostas geradas por IA a partir dos dados da obra. Confira sempre a norma e o projeto antes de decidir.</p>
    <div class="ac5-acoes">${CHAT.length?`<button class="ac5-cancel" onclick="CHAT_LIMPAR()">Nova conversa</button>`:""}<button class="ac5-cancel" onclick="mgiFechar()">Fechar</button></div>`,"rg-box ch-modal");
@@ -6409,7 +6409,7 @@ window.CHAT_LIMPAR=()=>{ CHAT=[]; chatRender(); };
 // Lista de trechos como sugestão no campo "Trecho / Estaca / Ponto" da FVS
 document.addEventListener("focusin",e=>{ if(!e.target||e.target.id!=="fvs-trecho") return; let dl=document.getElementById("dl-trechos"); if(!dl){ dl=document.createElement("datalist"); dl.id="dl-trechos"; document.body.appendChild(dl); e.target.setAttribute("list","dl-trechos"); } dl.innerHTML=daObra(state.trechos).map(t=>`<option value="${$e(t.nome)}">`).join(""); });
 window.mgiChatEnviar=async function(t){ const el=document.getElementById("ch-in"); const q=(t||(el&&el.value)||"").trim(); if(!q) return; CHAT.push({role:"user",content:q}); chatRender(true);
-  const sys=`Você é o assistente do MGI PRO, sistema de gestão da qualidade de obras de saneamento e construção civil no Brasil. Responda em português do Brasil, de forma direta e prática, em texto simples sem markdown (sem asteriscos ou cerquilhas), usando listas curtas com hífen quando ajudar. Para perguntas sobre a obra, use SOMENTE os dados abaixo; se a informação não estiver nos dados, diga que não encontrou e sugira onde registrar no app. Para perguntas técnicas, cite a norma de referência (NBR, NTS da Sabesp, NR) e avise quando o valor depender do projeto ou da especificação do contrato. Não invente números de lote, datas ou pessoas.\n\nDADOS DA OBRA:\n${contexto()}`;
+  const sys=`Você é o Sigi, o assistente da Massei dentro do MGI PRO, sistema de gestão da qualidade de obras de saneamento e construção civil no Brasil. Fale como um colega de obra experiente: simpático, direto e prático, sem enrolar. Responda em português do Brasil, em texto simples sem markdown (sem asteriscos ou cerquilhas), usando listas curtas com hífen quando ajudar. Para perguntas sobre a obra, use SOMENTE os dados abaixo; se a informação não estiver nos dados, diga que não encontrou e sugira onde registrar no app. Para perguntas técnicas, cite a norma de referência (NBR, NTS da Sabesp, NR) e avise quando o valor depender do projeto ou da especificação do contrato. Não invente números de lote, datas ou pessoas.\n\nDADOS DA OBRA:\n${contexto()}`;
   let h=CHAT.slice(-7); if(h[0].role!=="user") h=h.slice(1); const msgs=[{role:"user",content:sys+"\n\nPERGUNTA: "+h[0].content},...h.slice(1)];
   try{ const r=await callAnthropicAPI(msgs,900); CHAT.push({role:"assistant",content:((r.content||[]).map(c=>c.text||"").join("\n").trim()||"Não consegui responder agora.").replace(/\*\*/g,"")}); }
   catch(e){ CHAT.push({role:"assistant",content:"Não foi possível responder agora: "+(e.message||e)}); }
@@ -7156,6 +7156,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v86: Sigi cumprimenta toda vez que o app abre (nome, empresa e obra, com bom dia/boa tarde/boa noite na voz do Thiago); "Pergunte ao MGI" virou "Pergunte ao Sigi"; falas automáticas em fila
 // MGI PRO · v85: Sigi com o certificado quando a obra fecha o mês sem nenhuma NC aberta (com a voz do Thiago)
 // MGI PRO · v84: Sigi, o mascote da Massei, como guia: tour de boas-vindas, telas vazias, tudo conforme, NC, prazo, ajuda, DDS, andamento guardado, sem internet e assinatura; voz do Thiago; dá para desligar
 // MGI PRO · v83: DDS por serviço aceita mais de um serviço da FVS (lista com busca e marcação); pontos e perguntas divididos entre os serviços
@@ -7196,7 +7197,7 @@ function botaoTopo(){ const t=document.getElementById("btn-tema"); if(!t||docume
 // botão "❓ Como usar" no título das janelas
 const MAPA=[[/Liberação de frente/,"liberacao"],[/Recebimento de material|Rastreabilidade de materiais|NF .* itens/,"materiais"],[/DDS|Lista de presença/,"dds"],
  [/Mapa da obra|Mapa do prédio|Tipo de obra|trechos|Torre ou bloco/,"mapa"],[/Relatórios|Relatório mensal|Relatório fotográfico|Registros/,"relatorios"],
- [/Ferramentas|Pergunte ao MGI|Documentos e treinamentos|Resumo da semana|Causa raiz/,"ferramentas"],[/Dados da empresa/,"empresa"],[/Equipe da empresa/,"equipe"],[/Nova Obra/i,"comecar"]];
+ [/Ferramentas|Pergunte ao MGI|Pergunte ao Sigi|Documentos e treinamentos|Resumo da semana|Causa raiz/,"ferramentas"],[/Dados da empresa/,"empresa"],[/Equipe da empresa/,"equipe"],[/Nova Obra/i,"comecar"]];
 function marcar(){ document.querySelectorAll("#ficha-modal h3, .modal-obra h3, #modal-obra h3").forEach(h=>{ if(h.querySelector(".aj-q")||h.closest(".df-modal")) return;
   const txt=h.textContent; const m=MAPA.find(([re])=>re.test(txt)); if(!m) return;
   const b=document.createElement("button"); b.type="button"; b.className="aj-q"; b.textContent="❓ Como usar"; b.onclick=e=>{ e.stopPropagation(); mgiAjuda(m[1]); }; h.appendChild(b); }); }
@@ -8988,14 +8989,15 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   function img(p){ return B+p+".webp"; }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
   function card(p,txt,a,mini){ if(!ligado()) return ""; return '<div class="sg-card'+(mini?" sg-mini":"")+'" data-sg="'+p+'"><img src="'+img(p)+'" alt="Sigi"><div class="sg-bal"><b>Sigi</b><span>'+txt+'</span>'+(a&&vozOn()?'<div><button type="button" class="sg-ouvir" onclick="mgiSigi.tocar(\''+a+'\')">🔊 Ouvir</button></div>':'')+'</div></div>'; }
-  var tmo, ult={};
-  function fala(o){ if(!ligado()) return; if(o.chave){ var agora=Date.now(); if(ult[o.chave]&&agora-ult[o.chave]<(o.intervalo||6e5)) return; ult[o.chave]=agora; }
+  var tmo, ult={}, FILA=[];
+  function prox(){ setTimeout(function(){ if(document.getElementById("sg-toast")||!FILA.length) return; fala(FILA.shift()); },500); }
+  function fala(o){ if(!ligado()) return; if(o.fila&&document.getElementById("sg-toast")){ FILA.push(o); return; } if(o.chave){ var agora=Date.now(); if(ult[o.chave]&&agora-ult[o.chave]<(o.intervalo||6e5)) return; ult[o.chave]=agora; }
     var t=document.getElementById("sg-toast"); if(t) t.remove(); t=document.createElement("div"); t.id="sg-toast"; t.setAttribute("role","status");
     t.innerHTML='<img src="'+img(o.pose)+'" alt="Sigi"><div class="sg-bal"><span>'+o.texto+'</span><div class="sg-bt">'+(o.audio&&vozOn()?'<button type="button" data-a="ouvir">🔊 Ouvir</button>':'')+(o.botao?'<button type="button" data-a="ok" class="sg-pri">'+esc(o.botao)+'</button>':'')+'<button type="button" data-a="x" aria-label="Fechar">✕</button></div></div>';
     document.body.appendChild(t);
-    t.querySelectorAll("button").forEach(function(b){ b.onclick=function(e){ e.stopPropagation(); var a=b.dataset.a; if(a==="ouvir") tocar(o.audio); else { t.remove(); parar(); if(a==="ok"&&o.acao) o.acao(); } }; });
+    t.querySelectorAll("button").forEach(function(b){ b.onclick=function(e){ e.stopPropagation(); var a=b.dataset.a; if(a==="ouvir") tocar(o.audio); else { t.remove(); parar(); if(a==="ok"&&o.acao) o.acao(); prox(); } }; });
     if(o.audio&&auto()) tocar(o.audio);
-    clearTimeout(tmo); tmo=setTimeout(function(){ if(!t.isConnected) return; t.classList.add("sg-sai"); setTimeout(function(){ t.remove(); },400); }, o.dur||8000); }
+    clearTimeout(tmo); tmo=setTimeout(function(){ if(!t.isConnected) return; t.classList.add("sg-sai"); setTimeout(function(){ t.remove(); prox(); },400); }, o.dur||8000); }
   window.mgiSigi={card:card,fala:fala,tocar:tocar,parar:parar,ligado:ligado,cfg:cfg,setCfg:setCfg};
 
   // 1. Primeiro acesso: tour com o Sigi (substitui o tutorial antigo, mesma chave)
@@ -9041,7 +9043,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   function pend(){ try{ var e=(window.MGI_USER||{}).email||""; return (window.MGI_ALERTAS?MGI_ALERTAS.calcular(state,Date.now(),0,e):[]).filter(function(a){ return a.tipo==="nc"||a.tipo==="lib"||a.tipo==="venc"; }); }catch(x){ return []; } }
   if(typeof window.mgiNotif==="function"){ var _nt=window.mgiNotif; window.mgiNotif=function(){ var r=_nt.apply(this,arguments); try{ var P=pend(); var box=document.querySelector("#ficha-modal .fm-box"); if(P.length&&box&&!box.querySelector(".sg-card")){ var h=box.querySelector("h3"); var d=document.createElement("div"); d.innerHTML=card("relogio","<b>Calma, que a obra tem prazo!</b> Tem pendência com prazo correndo. Vamos resolver?","prazo",true); if(h&&d.firstChild) h.insertAdjacentElement("afterend",d.firstChild); } }catch(e){} return r; }; }
   setTimeout(function(){ try{ var hoje=new Date().toISOString().slice(0,10); if(localStorage.getItem("mgi_sigi_prazo")===hoje) return; var P=pend(); if(!P.length) return; localStorage.setItem("mgi_sigi_prazo",hoje);
-    fala({pose:"relogio",texto:"<b>Calma, que a obra tem prazo!</b> "+P[0].titulo.replace(/^\S+\s/,"")+(P.length>1?" e mais "+(P.length-1)+".":"."),audio:"prazo",botao:"Ver pendências",acao:function(){ if(typeof mgiNotif==="function") mgiNotif(); },dur:12000}); }catch(e){} },9000);
+    fala({pose:"relogio",texto:"<b>Calma, que a obra tem prazo!</b> "+P[0].titulo.replace(/^\S+\s/,"")+(P.length>1?" e mais "+(P.length-1)+".":"."),audio:"prazo",botao:"Ver pendências",acao:function(){ if(typeof mgiNotif==="function") mgiNotif(); },dur:12000,fila:true}); }catch(e){} },9000);
 
   // 6. Como usar: o Sigi no topo do manual
   if(typeof window.mgiAjuda==="function"){ var _aj=window.mgiAjuda; window.mgiAjuda=function(){ var r=_aj.apply(this,arguments); try{ if(!ligado()) return r; var t=document.querySelector("#mgi-ajuda .aj-top"); if(t&&!t.querySelector(".sg-aj")){ var d=document.createElement("div"); d.className="sg-aj"; d.innerHTML='<img src="'+img("pensativo")+'" alt="Sigi"><span>Tá com dúvida? Eu te explico passo a passo.</span>'+(vozOn()?'<button type="button" class="sg-ouvir" onclick="mgiSigi.tocar(\'ajuda\')">🔊</button>':'')+'<button type="button" class="sg-ouvir" onclick="document.getElementById(\'mgi-ajuda\').remove();mgiTutorial(true)">▶ Tour</button>'; t.insertAdjacentElement("afterend",d); } }catch(e){} return r; }; }
@@ -9058,7 +9060,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   // 10. Assinatura: o Sigi na tela de planos e o obrigado na primeira vez como assinante
   if(typeof abrirModalPlanos==="function"){ var _mp=abrirModalPlanos; window.abrirModalPlanos=abrirModalPlanos=function(){ var r=_mp.apply(this,arguments); try{ var bx=document.querySelector("#modal-planos-bg>div"); if(bx&&!bx.querySelector(".sg-card")&&ligado()){ var d=document.createElement("div"); d.innerHTML=card("aperto","Gostou? Assina o MGI PRO e continua com a gente.","assinatura",true); bx.insertBefore(d.firstChild,bx.children[2]||null); } }catch(e){} return r; }; }
   setTimeout(function(){ try{ var E=window.MGI_EMPRESA; if(!E||!(E.plano==="ativo"||E.plano==="pago")) return; if(localStorage.getItem("mgi_sigi_obrigado")) return; localStorage.setItem("mgi_sigi_obrigado","1");
-    fala({pose:"aperto",texto:"Obrigado por confiar na Massei. Tamo junto! 🤝",audio:"obrigado",dur:9000}); }catch(e){} },6000);
+    fala({pose:"aperto",texto:"Obrigado por confiar na Massei. Tamo junto! 🤝",audio:"obrigado",dur:9000,fila:true}); }catch(e){} },6000);
 
   // 11. Certificado: obra que fechou o mês anterior com inspeções e nenhuma NC aberta
   function mesCertificado(agora){ try{ var d=new Date(agora||Date.now()), ini=new Date(d.getFullYear(),d.getMonth()-1,1).getTime(), fim=new Date(d.getFullYear(),d.getMonth(),1).getTime(), ob=state.obraAtual||null, ctl=state.acoesCtl||{}, rem=state.removidos||{}, regs=0, abertas=0;
@@ -9067,8 +9069,14 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
       var nomes=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"], m=new Date(ini);
       return {ok:regs>0&&abertas===0,regs:regs,abertas:abertas,chave:(ob||"geral")+"|"+m.getFullYear()+"-"+(m.getMonth()+1),nome:nomes[m.getMonth()]}; }catch(e){ return {ok:false}; } }
   window.mgiSigiCertificado=function(forcar){ var r=mesCertificado(); if(!forcar){ if(!r.ok) return r; var vistos={}; try{ vistos=JSON.parse(localStorage.getItem("mgi_sigi_cert")||"{}"); }catch(e){} if(vistos[r.chave]) return r; vistos[r.chave]=1; try{ localStorage.setItem("mgi_sigi_cert",JSON.stringify(vistos)); }catch(e){} }
-    fala({pose:"certificado",texto:"<b>Mês de "+r.nome+" fechado sem nenhuma não conformidade aberta!</b> Parabéns, equipe. Isso é tudo conforme! 🏅",audio:"certificado",botao:typeof mgiRelatorioMensal==="function"?"Relatório do mês":"",acao:function(){ if(typeof mgiRelatorioMensal==="function") mgiRelatorioMensal(); },dur:14000}); return r; };
+    fala({pose:"certificado",texto:"<b>Mês de "+r.nome+" fechado sem nenhuma não conformidade aberta!</b> Parabéns, equipe. Isso é tudo conforme! 🏅",audio:"certificado",botao:typeof mgiRelatorioMensal==="function"?"Relatório do mês":"",acao:function(){ if(typeof mgiRelatorioMensal==="function") mgiRelatorioMensal(); },dur:14000,fila:true}); return r; };
   setTimeout(function(){ try{ mgiSigiCertificado(false); }catch(e){} },7000);
+
+  // 12. Saudação toda vez que o app abre: nome da pessoa, empresa e obra
+  window.mgiSigiOla=function(){ try{ var h=new Date().getHours(), p=h<12?["Bom dia","bom-dia"]:h<18?["Boa tarde","boa-tarde"]:["Boa noite","boa-noite"];
+      var U=window.MGI_USER||{}, nome=String(U.nome||"").trim().split(/\s+/)[0]||"", emp=(window.MGI_EMPRESA&&window.MGI_EMPRESA.nome)||"", ob=((state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{}).nome||"";
+      fala({pose:"ola",texto:"<b>"+p[0]+(nome?", "+esc(nome):"")+"!</b> 👋 "+(emp?"Que bom te ver por aqui na <b>"+esc(emp)+"</b>. ":"")+"Bora deixar "+(ob?"a obra <b>"+esc(ob)+"</b>":"a obra")+" tudo conforme"+(h<18?" hoje":"")+"?",audio:p[1],dur:7000,fila:true}); }catch(e){} };
+  (function(){ var n=0; var iv=setInterval(function(){ n++; if(n>40){ clearInterval(iv); return; } if(document.getElementById("mgi-tut")) return; if(!window.MGI_USER&&n<12) return; clearInterval(iv); mgiSigiOla(); },500); })();
 
   // Preferências do Sigi (menu Mais opções)
   function modal(h){ var m=document.getElementById("ficha-modal"); if(!m){ m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); } m.onclick=function(e){ if(e.target===m) m.remove(); }; m.innerHTML='<div class="fm-box rg-box">'+h+'</div>'; return m; }
@@ -9078,5 +9086,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   window.mgiSigiSalvar=function(){ var g=function(i){ var e=document.getElementById(i); return !!(e&&e.checked); }; setCfg({off:!g("sg-on"),voz:g("sg-voz"),auto:g("sg-auto")}); if(typeof mgiFechar==="function") mgiFechar(); else { var m=document.getElementById("ficha-modal"); if(m) m.remove(); } if(g("sg-on")) fala({pose:"joinha",texto:"Prontinho, configurei do seu jeito!",dur:4000}); };
 })();
 </script>
+<style>.ch-tit{display:flex;align-items:center;gap:8px}.ch-tit img{height:40px;width:auto}.ch-tit .sg-ouvir{margin-left:auto}
+.ch-modal .ch-m.assistant{position:relative;margin-left:36px!important}.ch-modal .ch-m.assistant::before{content:"";position:absolute;left:-36px;top:0;width:30px;height:42px;background:url(sigi/usando-celular.webp) center/contain no-repeat}</style>
 </body>
 </html>
