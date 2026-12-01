@@ -3,13 +3,41 @@
 
 // IMPORTANTE: ao publicar nova versão do app, incremente este número.
 // Isso força todos os dispositivos a baixarem a versão nova (limpa cache antigo).
-const CACHE_NAME = 'mgi-pro-v83';
+const CACHE_NAME = 'mgi-pro-v84';
 
 const ASSETS = [
   './manifest.json',
   './manual.html',
   './icons/icon-192x192.png',
   './icons/icon-512x512.png',
+  './sigi/ajuda.mp3',
+  './sigi/aperto.webp',
+  './sigi/apresentando.webp',
+  './sigi/assinatura.mp3',
+  './sigi/aviso.png',
+  './sigi/boas-vindas-1.mp3',
+  './sigi/boas-vindas-2.mp3',
+  './sigi/boas-vindas-3.mp3',
+  './sigi/boas-vindas-4.mp3',
+  './sigi/celular.webp',
+  './sigi/comemorando.webp',
+  './sigi/conforme.mp3',
+  './sigi/dds.mp3',
+  './sigi/joinha.webp',
+  './sigi/lupa.webp',
+  './sigi/nc.mp3',
+  './sigi/obrigado.mp3',
+  './sigi/offline.mp3',
+  './sigi/ola.webp',
+  './sigi/pastas.webp',
+  './sigi/pensativo.webp',
+  './sigi/prancheta.webp',
+  './sigi/prazo.mp3',
+  './sigi/rascunho.mp3',
+  './sigi/relogio.webp',
+  './sigi/tonto.webp',
+  './sigi/usando-celular.webp',
+  './sigi/vazio.mp3',
 ];
 
 // Instalação: pré-cacheia só assets estáticos (NÃO o HTML)
@@ -81,7 +109,7 @@ self.addEventListener('push', event => {
   const titulo = d.title || d.titulo || 'MGI PRO';
   const opt = {
     body: d.body || d.corpo || '',
-    icon: './icons/icon-192x192.png',
+    icon: './sigi/aviso.png',
     badge: './icons/icon-192x192.png',
     tag: d.tag || d.chave || undefined,
     data: { url: d.url || 'app.html', wa: d.wa || '' },
