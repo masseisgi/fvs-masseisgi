@@ -5705,7 +5705,7 @@ body.mod-inicio .prog-wrap{display:none}
       }
 
       if(bloqueado){
-        bloquearComMensagem('<div style="text-align:center;max-width:360px;padding:24px;font-family:Barlow,sans-serif"><div style="font-size:2.4rem;margin-bottom:10px">⏳</div><div style="color:var(--text);font-weight:800;font-size:1.1rem;margin-bottom:8px">Seu período de teste terminou</div><div style="color:#94a3b8;font-size:.85rem;margin-bottom:20px;line-height:1.5">Assine o MGI PRO para continuar usando auditorias, FVS e Diário de Obra com IA.</div>' + htmlBotoesPlanos('pro') + '<a href="https://wa.me/5511974946171?text=Quero%20assinar%20o%20MGI%20PRO" target="_blank" style="display:block;background:transparent;border:1px solid #334155;color:#94a3b8;text-decoration:none;border-radius:10px;padding:11px;font-weight:600;font-size:.82rem;margin-bottom:10px">💬 Pagar via PIX (WhatsApp)</a><a href="mailto:thiago@masseisgi.com?subject=Assinar%20MGI%20PRO" style="display:block;background:transparent;border:1px solid #334155;color:#94a3b8;text-decoration:none;border-radius:10px;padding:11px;font-weight:600;font-size:.82rem;margin-bottom:14px">📧 thiago@masseisgi.com</a><button onclick="mgiLogout()" style="background:transparent;border:none;color:#64748b;cursor:pointer;font-size:.76rem">Sair</button></div>');
+        bloquearComMensagem('<div style="text-align:center;max-width:360px;padding:24px;font-family:Barlow,sans-serif"><img src="sigi/aperto.webp" alt="Sigi" style="height:120px;width:auto;margin:0 auto 8px;display:block"><div style="color:var(--text);font-weight:800;font-size:1.1rem;margin-bottom:8px">Seu período de teste terminou</div><div style="color:#94a3b8;font-size:.85rem;margin-bottom:6px">Gostou? Assina o MGI PRO e continua com a gente.</div><div style="color:#94a3b8;font-size:.85rem;margin-bottom:20px;line-height:1.5">Assine o MGI PRO para continuar usando auditorias, FVS e Diário de Obra com IA.</div>' + htmlBotoesPlanos('pro') + '<a href="https://wa.me/5511974946171?text=Quero%20assinar%20o%20MGI%20PRO" target="_blank" style="display:block;background:transparent;border:1px solid #334155;color:#94a3b8;text-decoration:none;border-radius:10px;padding:11px;font-weight:600;font-size:.82rem;margin-bottom:10px">💬 Pagar via PIX (WhatsApp)</a><a href="mailto:thiago@masseisgi.com?subject=Assinar%20MGI%20PRO" style="display:block;background:transparent;border:1px solid #334155;color:#94a3b8;text-decoration:none;border-radius:10px;padding:11px;font-weight:600;font-size:.82rem;margin-bottom:14px">📧 thiago@masseisgi.com</a><button onclick="mgiLogout()" style="background:transparent;border:none;color:#64748b;cursor:pointer;font-size:.76rem">Sair</button></div>');
         return;
       }
 
@@ -5913,7 +5913,7 @@ function verificarAvisos(manual){
     if(!msgs.length){ if(manual) alert("Nenhum aviso no momento."); return; }
     const chave="mgi_aviso_"+H.toISOString().slice(0,10); if(!manual&&localStorage.getItem(chave)) return; localStorage.setItem(chave,"1");
     const txt=msgs.join(" · ");
-    if("Notification" in window && Notification.permission==="granted"){ navigator.serviceWorker&&navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(r=>{ if(r&&r.showNotification) r.showNotification("MGI PRO",{body:txt,icon:"icons/icon-192x192.png",badge:"icons/icon-96x96.png"}); else new Notification("MGI PRO",{body:txt}); }).catch(()=>new Notification("MGI PRO",{body:txt})) : new Notification("MGI PRO",{body:txt}); }
+    if("Notification" in window && Notification.permission==="granted"){ navigator.serviceWorker&&navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(r=>{ if(r&&r.showNotification) r.showNotification("MGI PRO",{body:txt,icon:"sigi/aviso.png",badge:"icons/icon-96x96.png"}); else new Notification("MGI PRO",{body:txt}); }).catch(()=>new Notification("MGI PRO",{body:txt})) : new Notification("MGI PRO",{body:txt}); }
     else if(manual) alert(txt);
   }catch(e){}
 }
@@ -5974,6 +5974,7 @@ window.mgiFerramentas=function(){ const fp=fotosPendentes(), on=navigator.onLine
     ${typeof mgiDiagnostico==="function"?op("🔄","Sincronização","Confira o que está no aparelho e na nuvem e envie pendências.","mgiFechar();mgiDiagnostico()"):""}
     ${op("📘","Manual do usuário","Passo a passo de todas as ferramentas, com busca.","mgiAjuda()")}
     ${op("🎓","Ver o tutorial","Passo a passo das principais funções.","mgiTutorial(true)")}
+    ${typeof mgiSigiCfg==="function"?op("🤖","Sigi, o assistente","Mostrar ou esconder o Sigi e a voz dele.","mgiSigiCfg()"):""}
     ${typeof abrirModalPlanos==="function"&&!window.MGI_PLAY?op("💳","Planos e assinatura","Trocar de plano ou assinar.","mgiFechar();abrirModalPlanos()"):""}
     <div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFechar()">Fechar</button></div>`); };
 window.mgiTutorial=function(forcar){ if(!forcar&&localStorage.getItem("mgi_tutorial_ok")) return; const P=[
@@ -7044,6 +7045,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v84: Sigi, o mascote da Massei, como guia: tour de boas-vindas, telas vazias, tudo conforme, NC, prazo, ajuda, DDS, andamento guardado, sem internet e assinatura; voz do Thiago; dá para desligar
 // MGI PRO · v83: DDS por serviço aceita mais de um serviço da FVS (lista com busca e marcação); pontos e perguntas divididos entre os serviços
 // MGI PRO · v82: chave pública de notificação do Firebase configurada (envio com o app fechado)
 // MGI PRO · v81: notificações; cada usuário escolhe o que recebe (8 tipos de aviso), no celular e no WhatsApp; sino com as pendências
@@ -8812,7 +8814,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
     grava(dv); avisoLocal(true); mgiNotif(); };
   window.mgiNotifDesligar=function(){ var dv=meuDev(); dv.push=false; dv.token=""; grava(dv); mgiNotif(); };
   window.mgiNotifTeste=async function(){ if(!("Notification" in window)||Notification.permission!=="granted"){ alert("Ative primeiro neste celular."); return; }
-    try{ var reg=await navigator.serviceWorker.ready; await reg.showNotification("🔔 MGI PRO",{body:"Notificações funcionando neste celular.",icon:"icons/icon-192x192.png",badge:"icons/icon-192x192.png",tag:"mgi-teste",data:{url:"app.html"}}); }catch(e){ try{ new Notification("🔔 MGI PRO",{body:"Notificações funcionando neste celular."}); }catch(x){} } };
+    try{ var reg=await navigator.serviceWorker.ready; await reg.showNotification("🔔 MGI PRO",{body:"Notificações funcionando neste celular.",icon:"sigi/aviso.png",badge:"icons/icon-192x192.png",tag:"mgi-teste",data:{url:"app.html"}}); }catch(e){ try{ new Notification("🔔 MGI PRO",{body:"Notificações funcionando neste celular."}); }catch(x){} } };
 
   // ── Ao abrir o app (e a cada 15 min aberto): avisa o que é novo ──
   async function avisoLocal(forcar){ var A=[]; try{ A=alertas(); }catch(e){ return; } var vistos=ls("mgi_notif_avisados")||{}, agora=Date.now();
@@ -8821,7 +8823,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
     var perm=("Notification" in window)?Notification.permission:"";
     if(perm==="granted"&&meuDev().push){ try{ var reg=await navigator.serviceWorker.ready;
         var lista=novos.length>3?[{titulo:"🔔 "+novos.length+" avisos no MGI PRO",corpo:novos.slice(0,3).map(function(a){ return a.titulo; }).join(" · "),chave:"resumo",url:"app.html"}]:novos;
-        for(var i=0;i<lista.length;i++){ var a=lista[i]; await reg.showNotification(a.titulo,{body:a.corpo,icon:"icons/icon-192x192.png",badge:"icons/icon-192x192.png",tag:a.chave,data:{url:a.url||"app.html",wa:AL.textoWhats([a])},actions:[{action:"abrir",title:"Abrir"},{action:"wa",title:"📲 WhatsApp"}]}); } }catch(e){} }
+        for(var i=0;i<lista.length;i++){ var a=lista[i]; await reg.showNotification(a.titulo,{body:a.corpo,icon:"sigi/aviso.png",badge:"icons/icon-192x192.png",tag:a.chave,data:{url:a.url||"app.html",wa:AL.textoWhats([a])},actions:[{action:"abrir",title:"Abrir"},{action:"wa",title:"📲 WhatsApp"}]}); } }catch(e){} }
     else if(forcar||novos.length){ try{ aviso("🔔 "+novos.length+" aviso(s). Toque no sino para ver.",false); }catch(e){} }
     novos.forEach(function(a){ vistos[a.chave]=agora; }); ls("mgi_notif_avisados",vistos); ls("mgi_notif_visto",agora); sino(); }
   setTimeout(function(){ avisoLocal(false); },8000); setInterval(function(){ avisoLocal(false); },15*60e3);
@@ -8832,5 +8834,127 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
 })();
 </script>
 <style>.dd-svbox{border:1px solid var(--border);border-radius:10px;margin:4px 0 8px;overflow:hidden}.dd-svtop{display:flex;gap:8px;align-items:center;padding:6px;border-bottom:1px solid var(--border)}.dd-svtop input{flex:1;margin:0!important}.dd-svtop span{font-size:.72rem;color:var(--muted);white-space:nowrap}.dd-svl{max-height:230px;overflow-y:auto;-webkit-overflow-scrolling:touch}.dd-svi{display:flex!important;flex-direction:row!important;gap:10px;align-items:center;font-weight:500!important;padding:8px 10px;margin:0!important;font-size:.84rem;color:var(--text);border-bottom:1px solid var(--border);cursor:pointer}.dd-svi input{display:inline-block!important;width:20px!important;min-width:20px;height:20px!important;padding:0!important;margin:0!important;flex:none}.dd-svi span{flex:1;line-height:1.25}.dd-svi.on{background:rgba(6,182,212,.12)}</style>
+<style>
+#sg-toast{position:fixed;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:3000;display:flex;align-items:flex-end;gap:6px;max-width:min(380px,calc(100vw - 20px));animation:sgIn .35s ease-out;pointer-events:auto}
+#sg-toast.sg-sai{opacity:0;transform:translateY(20px);transition:.35s}
+#sg-toast>img{width:78px;height:auto;flex:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+#sg-toast .sg-bal{background:var(--bg2,#fff);color:var(--text,#0f172a);border:1px solid var(--border,#cbd5e1);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:.84rem;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.25);margin-bottom:14px}
+#sg-toast .sg-bt{display:flex;gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap}
+#sg-toast .sg-bt button,.sg-ouvir{border:1px solid var(--border,#cbd5e1);background:transparent;color:var(--text,#0f172a);border-radius:10px;padding:5px 10px;font-size:.76rem;font-weight:700;cursor:pointer;font-family:inherit}
+#sg-toast .sg-bt .sg-pri{background:linear-gradient(90deg,#14CE8D,#107DE0);color:#fff;border:none}
+@keyframes sgIn{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+.sg-card{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,rgba(20,206,141,.10),rgba(16,125,224,.10));border:1px solid var(--border,#cbd5e1);border-radius:14px;padding:8px 10px;margin:8px 0}
+.sg-card>img{width:64px;height:auto;flex:none}
+.sg-card .sg-bal{flex:1;font-size:.84rem;line-height:1.35;color:var(--text,#0f172a)}
+.sg-card .sg-bal>b{display:block;font-size:.7rem;color:#0e9f6e;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.sg-card .sg-ouvir{margin-top:6px}
+.sg-card.sg-mini>img{width:46px}
+.sg-card.sg-mini{padding:6px 8px;margin:6px 0}
+#mgi-tut .tut-box .sg-tut{display:block;margin:0 auto 6px;height:170px;width:auto;max-width:80%;filter:drop-shadow(0 6px 12px rgba(0,0,0,.3));animation:sgIn .35s ease-out}
+#mgi-tut .sg-tut-bt{display:flex;justify-content:center;margin:2px 0 6px}
+#mgi-tut .sg-tut-bt button{border:1px solid var(--border,#cbd5e1);background:transparent;color:var(--text,#0f172a);border-radius:12px;padding:6px 12px;font-weight:700;font-size:.8rem;cursor:pointer;font-family:inherit}
+#mgi-tut .sg-tut-bt button.on{background:linear-gradient(90deg,#14CE8D,#107DE0);color:#fff;border:none}
+#mgi-ajuda .sg-aj{display:flex;align-items:center;gap:10px;padding:6px 12px;font-size:.82rem;font-weight:600;background:linear-gradient(90deg,rgba(20,206,141,.12),rgba(16,125,224,.12));color:var(--text,#0f172a);border-bottom:1px solid var(--border,#cbd5e1)}
+#mgi-ajuda .sg-aj img{height:44px;width:auto}
+#mgi-ajuda .sg-aj span{flex:1}
+.sg-cfg label{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border);font-weight:600}
+.sg-cfg input[type=checkbox]{width:22px!important;height:22px!important;flex:none;margin:0!important}
+.sg-cfg small{display:block;font-weight:400;color:var(--muted);font-size:.74rem}
+</style>
+<script>
+// MGI PRO · v84: Sigi, o mascote da Massei, como guia do app (10 momentos) com a voz do Thiago
+(function(){
+  var B="sigi/";
+  function cfg(){ try{ return JSON.parse(localStorage.getItem("mgi_sigi")||"{}")||{}; }catch(e){ return {}; } }
+  function setCfg(o){ try{ localStorage.setItem("mgi_sigi",JSON.stringify(Object.assign(cfg(),o))); }catch(e){} }
+  function ligado(){ return cfg().off!==true; }
+  function vozOn(){ return cfg().voz!==false; }
+  function auto(){ return cfg().auto===true; }
+  var aud=null;
+  function tocar(n){ if(!vozOn()||!n) return; try{ if(aud) aud.pause(); aud=new Audio(B+n+".mp3"); var p=aud.play(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
+  function parar(){ try{ if(aud) aud.pause(); }catch(e){} }
+  function img(p){ return B+p+".webp"; }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function card(p,txt,a,mini){ if(!ligado()) return ""; return '<div class="sg-card'+(mini?" sg-mini":"")+'" data-sg="'+p+'"><img src="'+img(p)+'" alt="Sigi"><div class="sg-bal"><b>Sigi</b><span>'+txt+'</span>'+(a&&vozOn()?'<div><button type="button" class="sg-ouvir" onclick="mgiSigi.tocar(\''+a+'\')">🔊 Ouvir</button></div>':'')+'</div></div>'; }
+  var tmo, ult={};
+  function fala(o){ if(!ligado()) return; if(o.chave){ var agora=Date.now(); if(ult[o.chave]&&agora-ult[o.chave]<(o.intervalo||6e5)) return; ult[o.chave]=agora; }
+    var t=document.getElementById("sg-toast"); if(t) t.remove(); t=document.createElement("div"); t.id="sg-toast"; t.setAttribute("role","status");
+    t.innerHTML='<img src="'+img(o.pose)+'" alt="Sigi"><div class="sg-bal"><span>'+o.texto+'</span><div class="sg-bt">'+(o.audio&&vozOn()?'<button type="button" data-a="ouvir">🔊 Ouvir</button>':'')+(o.botao?'<button type="button" data-a="ok" class="sg-pri">'+esc(o.botao)+'</button>':'')+'<button type="button" data-a="x" aria-label="Fechar">✕</button></div></div>';
+    document.body.appendChild(t);
+    t.querySelectorAll("button").forEach(function(b){ b.onclick=function(e){ e.stopPropagation(); var a=b.dataset.a; if(a==="ouvir") tocar(o.audio); else { t.remove(); parar(); if(a==="ok"&&o.acao) o.acao(); } }; });
+    if(o.audio&&auto()) tocar(o.audio);
+    clearTimeout(tmo); tmo=setTimeout(function(){ if(!t.isConnected) return; t.classList.add("sg-sai"); setTimeout(function(){ t.remove(); },400); }, o.dur||8000); }
+  window.mgiSigi={card:card,fala:fala,tocar:tocar,parar:parar,ligado:ligado,cfg:cfg,setCfg:setCfg};
+
+  // 1. Primeiro acesso: tour com o Sigi (substitui o tutorial antigo, mesma chave)
+  var TOUR=[
+    ["ola","Oi! Eu sou o Sigi 👋","Sou da Massei e vou te mostrar o MGI PRO rapidinho: inspeções, ações corretivas, diário e relatórios.","boas-vindas-1"],
+    ["apresentando","Obra e equipe","Cadastre a obra no topo da tela. Em Início, use Equipe para convidar quem vai usar o app e Empresa para colocar o seu logo nos relatórios.",""],
+    ["prancheta","Liberação de frente","Antes de iniciar um serviço, faça o checklist de documentos, segurança, meio ambiente, qualidade e comunicação.",""],
+    ["celular","FVS, auditoria, DDS e diário","Tudo no celular, até sem internet. Na FVS, escolha o serviço e marque C, NC ou NA. As fotos saem carimbadas.","boas-vindas-2"],
+    ["lupa","Achou algo fora do padrão?","Marque a não conformidade, tire a foto e toque em gerar ação corretiva. A IA sugere o 5W2H e você ajusta.","boas-vindas-3"],
+    ["joinha","Pronto! Agora é com você","No Início acompanhe prazos e gráficos. Em Relatórios gere o mensal e o fotográfico. Bora deixar tudo conforme!","boas-vindas-4"]];
+  var tutOrig=window.mgiTutorial;
+  window.mgiTutorial=function(forcar){ if(!ligado()&&tutOrig) return tutOrig(forcar); if(!forcar&&localStorage.getItem("mgi_tutorial_ok")) return;
+    var i=0, voz=auto(); var ov=document.getElementById("mgi-tut"); if(ov) ov.remove(); ov=document.createElement("div"); ov.id="mgi-tut"; document.body.appendChild(ov);
+    function fim(){ parar(); ov.remove(); try{ localStorage.setItem("mgi_tutorial_ok","1"); }catch(e){} }
+    function rd(){ var P=TOUR[i]; ov.innerHTML='<div class="tut-box"><div class="tut-pg">'+TOUR.map(function(_,k){ return '<i class="'+(k===i?"on":"")+'"></i>'; }).join("")+'</div><img class="sg-tut" src="'+img(P[0])+'" alt="Sigi"><h3>'+P[1]+'</h3><p>'+P[2]+'</p>'+(vozOn()?'<div class="sg-tut-bt"><button type="button" data-a="v" class="'+(voz?"on":"")+'">'+(voz?"🔊 Sigi falando":"🔊 Ouvir o Sigi")+'</button></div>':'')+'<div class="ac5-acoes"><button class="ac5-cancel" data-a="s">Pular</button><button class="ac5-save" data-a="n">'+(i<TOUR.length-1?"Próximo":"Começar")+'</button></div></div>';
+      ov.querySelectorAll("button").forEach(function(b){ b.onclick=function(){ var a=b.dataset.a;
+        if(a==="v"){ voz=!voz; if(voz){ tocar(TOUR[i][3]||""); } else parar(); rd(); return; }
+        if(a==="n"&&i<TOUR.length-1){ i++; parar(); rd(); if(voz&&TOUR[i][3]) tocar(TOUR[i][3]); } else fim(); }; }); }
+    rd(); };
+
+  // Observa as janelas do app para os pontos 2 (vazio) e 7 (DDS)
+  var agendado=false;
+  function varrer(){ agendado=false; if(!ligado()) return; var m=document.getElementById("ficha-modal"); if(!m) return; var box=m.querySelector(".fm-box"); if(!box) return;
+    // 2. Telas vazias
+    box.querySelectorAll(".rg-lista").forEach(function(l){ if(l.dataset.sg) return; var ch=l.children; if(ch.length>1) return; if(ch.length===1){ var tx=ch[0].textContent||""; if(!ch[0].classList.contains("pi-nada")||!/^(Nenhum|Nenhuma|Cadastre)/.test(tx)||/filtro/i.test(tx)) return; } if(l.offsetParent===null) return; l.dataset.sg="1";
+      var bt=box.querySelector(".ac5-save"); var d=document.createElement("div"); d.innerHTML=card("apresentando","Ainda não tem nada aqui. Bora fazer o primeiro?"+(bt?' Toque em <b>'+esc(bt.textContent.replace(/^\s*\+\s*/,"").trim())+'</b>.':""),"vazio"); var c=d.firstChild; if(c) l.parentNode.insertBefore(c,l); });
+    // 7. DDS: primeira pergunta do quiz
+    var h=box.querySelector("h3"); if(h&&/^Pergunta 1 de/.test(h.textContent)&&box.querySelector(".dd-gab-bar")&&!box.querySelector(".sg-card")){ var d2=document.createElement("div"); d2.innerHTML=card("pensativo","Pergunta pra equipe e marca a resposta que eles derem. Quem acertou, aprendeu!","dds",true); var c2=d2.firstChild; if(c2) h.insertAdjacentElement("afterend",c2); }
+  }
+  new MutationObserver(function(){ if(agendado) return; agendado=true; requestAnimationFrame(varrer); }).observe(document.body,{childList:true,subtree:true});
+
+  // 3. Tudo conforme ao salvar FVS ou auditoria sem NC  |  4. NC marcada
+  function ultimo(L){ L=L||[]; var u=null; L.forEach(function(x){ var t=Date.parse(x.savedAt||x.atualizadoEm||0)||0; if(!u||t>=u.t) u={x:x,t:t}; }); return u&&u.x; }
+  function aposSalvar(lista,nome){ setTimeout(function(){ var s=ultimo(state[lista]); if(!s) return; var v=Object.keys(s.respostas||{}).map(function(k){ return s.respostas[k]; }).filter(function(r){ return r==="C"||r==="NC"; });
+    if(v.length&&v.indexOf("NC")<0) fala({pose:"comemorando",texto:"<b>Tudo conforme!</b> "+nome+" salva sem nenhuma não conformidade. 👏",audio:"conforme"}); },350); }
+  if(typeof salvarFVS==="function"){ var _sf=salvarFVS; window.salvarFVS=salvarFVS=function(){ var r=_sf.apply(this,arguments); aposSalvar("fvsSalvas","FVS"); return r; }; }
+  if(typeof salvarAuditoria==="function"){ var _sa=salvarAuditoria; window.salvarAuditoria=salvarAuditoria=function(){ var r=_sa.apply(this,arguments); aposSalvar("auditoriasSalvas","Auditoria"); return r; }; }
+  function nc(){ fala({pose:"lupa",texto:"Opa, achei uma <b>não conformidade</b>. Descreve o que viu, tira a foto e toca em gerar ação corretiva que a gente monta o plano de ação.",audio:"nc",chave:"nc",intervalo:6e5,dur:9000}); }
+  if(typeof setRespFVS==="function"){ var _rf=setRespFVS; window.setRespFVS=setRespFVS=function(i,v){ var r=_rf.apply(this,arguments); if(v==="NC") nc(); return r; }; }
+  if(typeof setRespISO==="function"){ var _ri=setRespISO; window.setRespISO=setRespISO=function(i,v){ var r=_ri.apply(this,arguments); if(v==="NC") nc(); return r; }; }
+
+  // 5. Prazo: no sino de pendências e uma vez por dia ao abrir, se há NC vencida ou frente aguardando
+  function pend(){ try{ var e=(window.MGI_USER||{}).email||""; return (window.MGI_ALERTAS?MGI_ALERTAS.calcular(state,Date.now(),0,e):[]).filter(function(a){ return a.tipo==="nc"||a.tipo==="lib"||a.tipo==="venc"; }); }catch(x){ return []; } }
+  if(typeof window.mgiNotif==="function"){ var _nt=window.mgiNotif; window.mgiNotif=function(){ var r=_nt.apply(this,arguments); try{ var P=pend(); var box=document.querySelector("#ficha-modal .fm-box"); if(P.length&&box&&!box.querySelector(".sg-card")){ var h=box.querySelector("h3"); var d=document.createElement("div"); d.innerHTML=card("relogio","<b>Calma, que a obra tem prazo!</b> Tem pendência com prazo correndo. Vamos resolver?","prazo",true); if(h&&d.firstChild) h.insertAdjacentElement("afterend",d.firstChild); } }catch(e){} return r; }; }
+  setTimeout(function(){ try{ var hoje=new Date().toISOString().slice(0,10); if(localStorage.getItem("mgi_sigi_prazo")===hoje) return; var P=pend(); if(!P.length) return; localStorage.setItem("mgi_sigi_prazo",hoje);
+    fala({pose:"relogio",texto:"<b>Calma, que a obra tem prazo!</b> "+P[0].titulo.replace(/^\S+\s/,"")+(P.length>1?" e mais "+(P.length-1)+".":"."),audio:"prazo",botao:"Ver pendências",acao:function(){ if(typeof mgiNotif==="function") mgiNotif(); },dur:12000}); }catch(e){} },9000);
+
+  // 6. Como usar: o Sigi no topo do manual
+  if(typeof window.mgiAjuda==="function"){ var _aj=window.mgiAjuda; window.mgiAjuda=function(){ var r=_aj.apply(this,arguments); try{ if(!ligado()) return r; var t=document.querySelector("#mgi-ajuda .aj-top"); if(t&&!t.querySelector(".sg-aj")){ var d=document.createElement("div"); d.className="sg-aj"; d.innerHTML='<img src="'+img("pensativo")+'" alt="Sigi"><span>Tá com dúvida? Eu te explico passo a passo.</span>'+(vozOn()?'<button type="button" class="sg-ouvir" onclick="mgiSigi.tocar(\'ajuda\')">🔊</button>':'')+'<button type="button" class="sg-ouvir" onclick="document.getElementById(\'mgi-ajuda\').remove();mgiTutorial(true)">▶ Tour</button>'; t.insertAdjacentElement("afterend",d); } }catch(e){} return r; }; }
+
+  // 8. Andamento guardado ao sair sem concluir
+  if(typeof window.mgiGuardarTudo==="function"){ var _gt=window.mgiGuardarTudo; window.mgiGuardarTudo=function(){ var n0=(state.rascunhos||[]).map(function(r){ return r.id+(r.atualizadoEm||""); }).join("|"); var r=_gt.apply(this,arguments);
+    try{ var n1=(state.rascunhos||[]).map(function(r){ return r.id+(r.atualizadoEm||""); }).join("|"); if(n1!==n0&&(state.rascunhos||[]).length) fala({pose:"pastas",texto:"Guardei o que você fez. Continua quando quiser, em qualquer aparelho da empresa.",audio:"rascunho",chave:"rasc",intervalo:3e5,dur:6000}); }catch(e){} return r; }; }
+
+  // 9. Sem internet / voltou
+  var offT;
+  window.addEventListener("offline",function(){ clearTimeout(offT); offT=setTimeout(function(){ if(navigator.onLine) return; fala({pose:"tonto",texto:"Fiquei sem sinal, mas calma: tá tudo guardado no aparelho. Quando a internet voltar, eu envio.",audio:"offline",chave:"off",intervalo:9e5,dur:9000}); },2500); });
+  window.addEventListener("online",function(){ clearTimeout(offT); if(ult.off&&Date.now()-ult.off<36e5) fala({pose:"joinha",texto:"Voltou a internet! Já estou enviando o que ficou guardado.",chave:"on",intervalo:3e5,dur:5000}); });
+
+  // 10. Assinatura: o Sigi na tela de planos e o obrigado na primeira vez como assinante
+  if(typeof abrirModalPlanos==="function"){ var _mp=abrirModalPlanos; window.abrirModalPlanos=abrirModalPlanos=function(){ var r=_mp.apply(this,arguments); try{ var bx=document.querySelector("#modal-planos-bg>div"); if(bx&&!bx.querySelector(".sg-card")&&ligado()){ var d=document.createElement("div"); d.innerHTML=card("aperto","Gostou? Assina o MGI PRO e continua com a gente.","assinatura",true); bx.insertBefore(d.firstChild,bx.children[2]||null); } }catch(e){} return r; }; }
+  setTimeout(function(){ try{ var E=window.MGI_EMPRESA; if(!E||!(E.plano==="ativo"||E.plano==="pago")) return; if(localStorage.getItem("mgi_sigi_obrigado")) return; localStorage.setItem("mgi_sigi_obrigado","1");
+    fala({pose:"aperto",texto:"Obrigado por confiar na Massei. Tamo junto! 🤝",audio:"obrigado",dur:9000}); }catch(e){} },6000);
+
+  // Preferências do Sigi (menu Mais opções)
+  function modal(h){ var m=document.getElementById("ficha-modal"); if(!m){ m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); } m.onclick=function(e){ if(e.target===m) m.remove(); }; m.innerHTML='<div class="fm-box rg-box">'+h+'</div>'; return m; }
+  window.mgiSigiCfg=function(){ var c=cfg(); modal('<h3>🤖 Sigi, o assistente</h3>'+card("usando-celular","Eu aviso quando algo precisa de atenção e comemoro quando está tudo conforme. Você escolhe como quer que eu apareça.","")+
+    '<div class="sg-cfg"><label><input type="checkbox" id="sg-on"'+(c.off!==true?" checked":"")+'><span>Mostrar o Sigi<small>Dicas, avisos e comemorações nas telas.</small></span></label><label><input type="checkbox" id="sg-voz"'+(c.voz!==false?" checked":"")+'><span>Voz do Sigi<small>Mostra o botão 🔊 Ouvir.</small></span></label><label><input type="checkbox" id="sg-auto"'+(c.auto===true?" checked":"")+'><span>Falar sozinho<small>Toca o áudio assim que o Sigi aparece. Na obra, deixe desligado.</small></span></label></div>'+
+    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFechar();mgiTutorial(true)">▶ Ver o tour</button><button class="ac5-save" onclick="mgiSigiSalvar()">Salvar</button></div>'); };
+  window.mgiSigiSalvar=function(){ var g=function(i){ var e=document.getElementById(i); return !!(e&&e.checked); }; setCfg({off:!g("sg-on"),voz:g("sg-voz"),auto:g("sg-auto")}); if(typeof mgiFechar==="function") mgiFechar(); else { var m=document.getElementById("ficha-modal"); if(m) m.remove(); } if(g("sg-on")) fala({pose:"joinha",texto:"Prontinho, configurei do seu jeito!",dur:4000}); };
+})();
+</script>
 </body>
 </html>
