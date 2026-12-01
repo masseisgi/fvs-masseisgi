@@ -3,7 +3,7 @@
 
 // IMPORTANTE: ao publicar nova versão do app, incremente este número.
 // Isso força todos os dispositivos a baixarem a versão nova (limpa cache antigo).
-const CACHE_NAME = 'mgi-pro-v84';
+const CACHE_NAME = 'mgi-pro-v85';
 
 const ASSETS = [
   './manifest.json',
@@ -20,6 +20,8 @@ const ASSETS = [
   './sigi/boas-vindas-3.mp3',
   './sigi/boas-vindas-4.mp3',
   './sigi/celular.webp',
+  './sigi/certificado.mp3',
+  './sigi/certificado.webp',
   './sigi/comemorando.webp',
   './sigi/conforme.mp3',
   './sigi/dds.mp3',

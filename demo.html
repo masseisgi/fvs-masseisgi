@@ -7156,6 +7156,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v85: Sigi com o certificado quando a obra fecha o mês sem nenhuma NC aberta (com a voz do Thiago)
 // MGI PRO · v84: Sigi, o mascote da Massei, como guia: tour de boas-vindas, telas vazias, tudo conforme, NC, prazo, ajuda, DDS, andamento guardado, sem internet e assinatura; voz do Thiago; dá para desligar
 // MGI PRO · v83: DDS por serviço aceita mais de um serviço da FVS (lista com busca e marcação); pontos e perguntas divididos entre os serviços
 // MGI PRO · v82: chave pública de notificação do Firebase configurada (envio com o app fechado)
@@ -9058,6 +9059,16 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   if(typeof abrirModalPlanos==="function"){ var _mp=abrirModalPlanos; window.abrirModalPlanos=abrirModalPlanos=function(){ var r=_mp.apply(this,arguments); try{ var bx=document.querySelector("#modal-planos-bg>div"); if(bx&&!bx.querySelector(".sg-card")&&ligado()){ var d=document.createElement("div"); d.innerHTML=card("aperto","Gostou? Assina o MGI PRO e continua com a gente.","assinatura",true); bx.insertBefore(d.firstChild,bx.children[2]||null); } }catch(e){} return r; }; }
   setTimeout(function(){ try{ var E=window.MGI_EMPRESA; if(!E||!(E.plano==="ativo"||E.plano==="pago")) return; if(localStorage.getItem("mgi_sigi_obrigado")) return; localStorage.setItem("mgi_sigi_obrigado","1");
     fala({pose:"aperto",texto:"Obrigado por confiar na Massei. Tamo junto! 🤝",audio:"obrigado",dur:9000}); }catch(e){} },6000);
+
+  // 11. Certificado: obra que fechou o mês anterior com inspeções e nenhuma NC aberta
+  function mesCertificado(agora){ try{ var d=new Date(agora||Date.now()), ini=new Date(d.getFullYear(),d.getMonth()-1,1).getTime(), fim=new Date(d.getFullYear(),d.getMonth(),1).getTime(), ob=state.obraAtual||null, ctl=state.acoesCtl||{}, rem=state.removidos||{}, regs=0, abertas=0;
+      [["fvsSalvas"],["auditoriasSalvas"]].forEach(function(p){ (state[p[0]]||[]).forEach(function(x){ if(!x||rem[x.id]) return; if(ob&&x.obraId&&x.obraId!==ob) return; var t=Date.parse(x.savedAt||0)||0; if(t<ini||t>=fim) return; regs++;
+        Object.keys(x.respostas||{}).forEach(function(k){ if(x.respostas[k]==="NC"&&((ctl[x.id+"|"+k]||{}).status!=="fechada")) abertas++; }); }); });
+      var nomes=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"], m=new Date(ini);
+      return {ok:regs>0&&abertas===0,regs:regs,abertas:abertas,chave:(ob||"geral")+"|"+m.getFullYear()+"-"+(m.getMonth()+1),nome:nomes[m.getMonth()]}; }catch(e){ return {ok:false}; } }
+  window.mgiSigiCertificado=function(forcar){ var r=mesCertificado(); if(!forcar){ if(!r.ok) return r; var vistos={}; try{ vistos=JSON.parse(localStorage.getItem("mgi_sigi_cert")||"{}"); }catch(e){} if(vistos[r.chave]) return r; vistos[r.chave]=1; try{ localStorage.setItem("mgi_sigi_cert",JSON.stringify(vistos)); }catch(e){} }
+    fala({pose:"certificado",texto:"<b>Mês de "+r.nome+" fechado sem nenhuma não conformidade aberta!</b> Parabéns, equipe. Isso é tudo conforme! 🏅",audio:"certificado",botao:typeof mgiRelatorioMensal==="function"?"Relatório do mês":"",acao:function(){ if(typeof mgiRelatorioMensal==="function") mgiRelatorioMensal(); },dur:14000}); return r; };
+  setTimeout(function(){ try{ mgiSigiCertificado(false); }catch(e){} },7000);
 
   // Preferências do Sigi (menu Mais opções)
   function modal(h){ var m=document.getElementById("ficha-modal"); if(!m){ m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); } m.onclick=function(e){ if(e.target===m) m.remove(); }; m.innerHTML='<div class="fm-box rg-box">'+h+'</div>'; return m; }
