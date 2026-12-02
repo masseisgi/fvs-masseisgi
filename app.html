@@ -3507,10 +3507,21 @@ function _mgiMarca(html){
   const css=`<style>.cli-h{display:flex;align-items:center;gap:5mm;padding:0 0 3mm;margin:0 0 4mm;border-bottom:1px solid #d1d5db}.cli-l{height:14mm;max-width:45mm;object-fit:contain}.cli-l2{height:12mm;max-width:40mm;object-fit:contain;margin-left:auto}.cli-t{display:flex;flex-direction:column;font-size:8.5pt;color:#374151;line-height:1.35}.cli-t b{font-size:10pt;color:#111827}.cli-rod{font-size:7pt;color:#9ca3af;text-align:center;margin-top:6mm}</style>`;
   html=html.replace(/<\/head>/i,css+"</head>");
   html=html.replace(/<body([^>]*)>/i,`<body$1>${faixa}`);
-  html=html.replace(/<\/body>/i,`<div class="cli-rod">Gerado pelo MGI PRO · mgipro.app</div></body>`);
+  if(!/class="footer"/.test(html)) html=html.replace(/<\/body>/i,`<div class="cli-rod">Gerado pelo app MGI PRO em ${new Date().toLocaleString("pt-BR")}</div></body>`);
+  return html;
+}
+// Relatórios: sem "MGI PRO · Massei Gestão Integrada" no corpo; só o rodapé diz que foi gerado pelo app MGI PRO
+function _mgiRodape(html){
+  const qd=new Date().toLocaleString("pt-BR");
+  html=html.replace(/<h2>\s*MGI PRO · Massei Gestão Integrada\s*<\/h2>/g,"")
+    .replace(/<div style="margin-top:8mm;font-style:italic;color:#6b7280">MGI PRO · Massei Gestão Integrada<\/div>/g,"")
+    .replace(/MGI PRO · Massei Gestão Integrada · Gerado em ([^<]+)/g,"Gerado pelo app MGI PRO em $1")
+    .replace(/ pelo MGI PRO, Massei Gestão Integrada\./g," pelo app MGI PRO.")
+    .replace(/(class="footer">)MGI PRO, Massei Gestão Integrada\./g,"$1Gerado pelo app MGI PRO em "+qd+".");
   return html;
 }
 function abrirJanelaPDF(html){
+  try{ html=_mgiRodape(html); }catch(e){}
   try{ html=_mgiMarca(html); }catch(e){}
   const w = window.open("", "_blank");
   if(!w){ alert("O navegador bloqueou a abertura da janela. Permita pop-ups para este site."); return; }
@@ -7045,6 +7056,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v91: relatórios sem "MGI PRO · Massei Gestão Integrada" na capa/corpo; rodapé "Gerado pelo app MGI PRO em data e hora"
 // MGI PRO · v90: saudação mostra o balão na hora e espera a voz com nome/empresa/obra até 20 s (antes 4 s); deixa pronta a fala dos outros turnos
 // MGI PRO · v89: saudação do Sigi com a voz do Thiago falando o nome da pessoa, da empresa e da obra (função sigiVoz no Firebase; se falhar, usa o áudio fixo)
 // MGI PRO · v88: voz do Sigi ligada por padrão (fala sozinho; cada um pode desligar); se o navegador bloquear, toca no primeiro toque na tela
