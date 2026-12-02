@@ -56,3 +56,43 @@ exports.mgiAlertas = onSchedule({ schedule: "every 30 minutes", timeZone: "Ameri
   const r = await enviar();
   logger.info("MGI alertas: " + r);
 });
+
+// ───────── Sigi: saudação com a voz do Thiago falando o nome da pessoa, da empresa e da obra ─────────
+// A chave do ElevenLabs fica no Secret Manager (ELEVENLABS_KEY). Cada fala é gerada uma vez e guardada no Storage.
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { defineSecret } = require("firebase-functions/params");
+const crypto = require("crypto");
+const ELEVEN = defineSecret("ELEVENLABS_KEY");
+let vozId = null, modeloId = null;
+function limpa(s) { return String(s || "").replace(/[^\p{L}\p{N} .,&/º°ª()-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60); }
+exports.sigiVoz = onCall({ region: "southamerica-east1", secrets: [ELEVEN], memory: "256MiB", timeoutSeconds: 60, maxInstances: 3 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Entre no app.");
+  const d = req.data || {};
+  const turno = ["bom-dia", "boa-tarde", "boa-noite"].includes(d.turno) ? d.turno : "bom-dia";
+  const db = admin.firestore();
+  const u = (await db.collection("usuarios").doc(req.auth.uid).get()).data() || {};
+  const t = u.tenantId; if (!t) throw new HttpsError("permission-denied", "Usuário sem empresa.");
+  const emp = (await db.collection("empresas").doc(t).get()).data() || {};
+  const dados = (await db.collection("dados").doc(t).get()).data() || {};
+  const obra = (dados.obras || []).find(o => o && o.id === d.obraId);
+  const nome = limpa(String(u.nome || "").split(/\s+/)[0]), en = limpa(emp.nome), on = limpa(obra && obra.nome);
+  const saud = { "bom-dia": "Bom dia", "boa-tarde": "Boa tarde", "boa-noite": "Boa noite" }[turno];
+  const texto = saud + (nome ? ", " + nome : "") + "! " + (en ? "Que bom te ver por aqui na " + en + ". " : "") + "Bora deixar " + (on ? "a obra " + on : "a obra") + " tudo conforme" + (turno === "boa-noite" ? "" : " hoje") + "?";
+  const hash = crypto.createHash("sha1").update(texto).digest("hex").slice(0, 24);
+  const arq = admin.storage().bucket().file("sigi-voz/" + t + "/" + hash + ".mp3");
+  const [existe] = await arq.exists();
+  if (existe) { const [buf] = await arq.download(); return { texto, audio: buf.toString("base64"), cache: true }; }
+  // proteção dos créditos: no máximo 40 falas novas por empresa por dia
+  const ref = db.collection("sigiVoz").doc(t), hoje = new Date().toISOString().slice(0, 10);
+  const c = (await ref.get()).data() || {}; const n = c.dia === hoje ? (c.n || 0) : 0;
+  if (n >= 40) throw new HttpsError("resource-exhausted", "Limite diário de falas novas.");
+  await ref.set({ dia: hoje, n: n + 1 }, { merge: true });
+  const key = ELEVEN.value(), H = { "xi-api-key": key };
+  if (!vozId) { const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: H }); const j = await r.json(); const v = (j.voices || []).find(v => /thiago massei/i.test(v.name || "")); if (!v) throw new HttpsError("not-found", "Voz Thiago Massei não encontrada."); vozId = v.voice_id; }
+  if (!modeloId) { modeloId = "eleven_multilingual_v2"; try { const r = await fetch("https://api.elevenlabs.io/v1/models", { headers: H }); const M = await r.json(); const m = (Array.isArray(M) ? M : []).find(m => m.can_do_text_to_speech && /v4/i.test((m.model_id || "") + " " + (m.name || ""))); if (m) modeloId = m.model_id; } catch (e) {} }
+  const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + vozId + "?output_format=mp3_44100_64", { method: "POST", headers: Object.assign({ "Content-Type": "application/json", accept: "audio/mpeg" }, H), body: JSON.stringify({ text: texto, model_id: modeloId, voice_settings: { stability: 0.41, similarity_boost: 0.75 } }) });
+  if (!r.ok) { logger.warn("sigiVoz ElevenLabs " + r.status + " " + (await r.text()).slice(0, 200)); throw new HttpsError("unavailable", "Voz indisponível agora."); }
+  const buf = Buffer.from(await r.arrayBuffer());
+  await arq.save(buf, { contentType: "audio/mpeg", resumable: false });
+  return { texto, audio: buf.toString("base64"), cache: false };
+});
