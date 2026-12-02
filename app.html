@@ -2602,119 +2602,135 @@ function exportarPDF(){
 function gerarHTMLPDF(registros, incluirIA, incluirFotos){
   const logo = document.querySelector(".logo-img").src;
   const isoState = state.info;
+  const E = v => String(v==null?"":v).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  const fmtData = s => { const m=String(s||"").match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}`:(s||"—"); };
+  const num = v => { const n=parseFloat(String(v||"").replace(",",".")); return isNaN(n)?0:n; };
+  const corOc = t => { t=String(t||"").toLowerCase(); return /acident|segur/.test(t)?"#dc2626":/meio|ambient/.test(t)?"#16a34a":/chuva/.test(t)?"#2563eb":/falta|interfer/.test(t)?"#d97706":"#0e7490"; };
+  const ob = isoState.obra || registros[0]?.obra || "—";
 
   const registrosHTML = registros.map(d=>{
-    const mo = (d.mo||[]).filter(m=>m.funcao).map(m=>`<tr><td>${m.funcao}</td><td>${m.qtd||"—"}</td><td>${m.horas||"—"}</td></tr>`).join("");
-    const eq = (d.eq||[]).filter(e=>e.nome).map(e=>`<tr><td>${e.nome}</td><td>${e.ht||"—"}</td><td>${e.hp||"—"}</td></tr>`).join("");
-    const at = (d.atividades||[]).filter(a=>a.desc).map(a=>`<li><b>${a.desc}</b>${a.local?` <span class="loc">[${a.local}]</span>`:""}${a.quant?` — <i>${a.quant}</i>`:""}</li>`).join("");
-    const oc = (d.ocorrencias||[]).filter(o=>o.tipo||o.desc).map(o=>`<li><b>${o.tipo}:</b> ${o.desc}</li>`).join("");
+    const MO=(d.mo||[]).filter(m=>m.funcao), EQ=(d.eq||[]).filter(e=>e.nome);
+    const efetivo=MO.reduce((a,m)=>a+num(m.qtd),0);
+    const mo = MO.map(m=>`<tr><td>${E(m.funcao)}</td><td class="n">${E(m.qtd||"—")}</td><td class="n">${E(m.horas||"—")}</td></tr>`).join("");
+    const eq = EQ.map(e=>`<tr><td>${E(e.nome)}</td><td class="n">${E(e.ht||"—")}</td><td class="n">${E(e.hp||"—")}</td></tr>`).join("");
+    const at = (d.atividades||[]).filter(a=>a.desc).map(a=>`<li><span class="at-d">${E(a.desc)}</span>${a.local||a.quant?`<span class="at-m">${a.local?E(a.local):""}${a.local&&a.quant?" · ":""}${a.quant?E(a.quant):""}</span>`:""}</li>`).join("");
+    const oc = (d.ocorrencias||[]).filter(o=>o.tipo||o.desc).map(o=>`<div class="oc" style="border-left-color:${corOc(o.tipo)}"><div class="oc-t" style="color:${corOc(o.tipo)}">${E(o.tipo||"Ocorrência")}</div><div>${E(o.desc||"")}</div></div>`).join("");
     const turnos = [d.manha?"Manhã":"", d.tarde?"Tarde":"", d.noite?"Noite":""].filter(x=>x).join(" · ") || "—";
-    const fotos = incluirFotos && (d.fotos||[]).length>0 ? `<div class="sec-title">📷 Registro fotográfico</div>
-      <div class="photos">${d.fotos.map(f=>`<img src="${f}"/>`).join("")}</div>` : "";
-
+    const parou = d.parou && d.parou!=="Não";
+    const fotos = incluirFotos && (d.fotos||[]).length>0 ? `<div class="sec"><span></span>Registro fotográfico</div><div class="photos">${d.fotos.map(f=>`<img src="${f}"/>`).join("")}</div>` : "";
     return `<div class="page">
-      <div class="reg-header">
-        <div>
-          <div class="reg-date">${d.data}</div>
-          <div class="reg-day">${diaSemana(d.data)} · ${d.obra||"(sem obra)"}</div>
-        </div>
-        <div class="reg-tempo">${d.tempo||""}</div>
+      <div class="dia">
+        <div><div class="dia-data">${fmtData(d.data)}</div><div class="dia-sem">${E(String(diaSemana(d.data)||"").replace(/^./,c=>c.toUpperCase()))} · ${E(d.obra||ob)}</div></div>
+        ${d.tempo?`<div class="dia-tempo">${E(d.tempo)}</div>`:""}
       </div>
-
-      <table class="infotable">
-        <tr><td><b>Resp. Técnico:</b></td><td>${d.resp||"—"}</td><td><b>Encarregado:</b></td><td>${d.mestre||"—"}</td></tr>
-        <tr><td><b>Turnos:</b></td><td>${turnos}</td><td><b>Paralisação:</b></td><td>${d.parou||"Não"}</td></tr>
-        <tr><td><b>Temp. manhã:</b></td><td>${d.tempM?d.tempM+"°C":"—"}</td><td><b>Temp. tarde:</b></td><td>${d.tempT?d.tempT+"°C":"—"}</td></tr>
-        <tr><td><b>Chuva:</b></td><td colspan="3">${d.chuvaH||"—"}</td></tr>
-      </table>
-
-      ${mo?`<div class="sec-title">👷 Mão de obra</div><table class="datatable">
-        <tr><th>Função</th><th>Qtd</th><th>Horas</th></tr>${mo}</table>`:""}
-
-      ${eq?`<div class="sec-title">🚜 Equipamentos</div><table class="datatable">
-        <tr><th>Equipamento</th><th>H. trabalhadas</th><th>H. paradas</th></tr>${eq}</table>`:""}
-
-      ${at?`<div class="sec-title">🔨 Atividades executadas</div><ul>${at}</ul>`:""}
-
-      ${oc?`<div class="sec-title red">⚠️ Ocorrências</div><ul>${oc}</ul>`:""}
-
-      ${d.obs?`<div class="sec-title">📝 Observações</div><p>${d.obs}</p>`:""}
-
+      <div class="kpis">
+        <div class="kpi"><b>${efetivo||"—"}</b><span>Efetivo</span></div>
+        <div class="kpi"><b>${EQ.length||"—"}</b><span>Equipamentos</span></div>
+        <div class="kpi"><b>${E(turnos)}</b><span>Turnos</span></div>
+        <div class="kpi${parou?" alerta":""}"><b>${parou?E(d.parou):"Não"}</b><span>Paralisação</span></div>
+      </div>
+      <div class="grid">
+        <div><span>Responsável técnico</span><b>${E(d.resp||"—")}</b></div>
+        <div><span>Encarregado</span><b>${E(d.mestre||"—")}</b></div>
+        <div><span>Temperatura manhã / tarde</span><b>${d.tempM?E(d.tempM)+"°C":"—"} / ${d.tempT?E(d.tempT)+"°C":"—"}</b></div>
+        <div><span>Chuva</span><b>${E(d.chuvaH||"Sem chuva")}</b></div>
+      </div>
+      ${at?`<div class="sec"><span></span>Atividades executadas</div><ul class="at">${at}</ul>`:""}
+      ${mo||eq?`<div class="duas">${mo?`<div><div class="sec"><span></span>Mão de obra</div><table class="tb"><tr><th>Função</th><th class="n">Qtd</th><th class="n">Horas</th></tr>${mo}</table></div>`:""}${eq?`<div><div class="sec"><span></span>Equipamentos</div><table class="tb"><tr><th>Equipamento</th><th class="n">H. trab.</th><th class="n">H. parada</th></tr>${eq}</table></div>`:""}</div>`:""}
+      ${oc?`<div class="sec"><span style="background:#dc2626"></span>Ocorrências</div>${oc}`:""}
+      ${d.obs?`<div class="sec"><span></span>Observações</div><p class="obs">${E(d.obs)}</p>`:""}
       ${fotos}
-
-      <table class="signs">
-        <tr>
-          <td>
-            ${d.signRTImg ? `<img src="${d.signRTImg}" style="max-height:22mm;max-width:60mm;display:block;margin:0 auto 2mm"/>` : `<div style="height:22mm"></div>`}
-            <div class="sign-line"></div>
-            <div>Responsável Técnico${d.signRT?" — "+d.signRT:""}</div>
-          </td>
-          <td>
-            ${d.signFiscalImg ? `<img src="${d.signFiscalImg}" style="max-height:22mm;max-width:60mm;display:block;margin:0 auto 2mm"/>` : `<div style="height:22mm"></div>`}
-            <div class="sign-line"></div>
-            <div>Fiscal / Cliente${d.signFiscal?" — "+d.signFiscal:""}</div>
-          </td>
-        </tr>
-      </table>
+      <div class="ass">
+        ${d.signRTImg ? `<img src="${d.signRTImg}"/>` : `<div style="height:20mm"></div>`}
+        <div class="ass-l"></div>
+        <div class="ass-n">${E(d.signRT||d.resp||"")}</div>
+        <div class="ass-c">Responsável técnico</div>
+      </div>
     </div>`;
   }).join("");
 
+  const R=state.resumoIA||{};
   const iaHTML = (incluirIA && state.resumoIA) ? `
     <div class="page">
-      <h2 style="color:#0e7490">🤖 ANÁLISE IA — CONSOLIDADO DO PERÍODO</h2>
-      <div class="sec-title">Resumo Executivo</div><p>${state.resumoIA.resumo||""}</p>
-      <div class="sec-title" style="color:#15803d">Análise de Produtividade</div><p>${state.resumoIA.produtividade||""}</p>
-      ${state.resumoIA.pontos_atencao?`<div class="sec-title red">Pontos de Atenção</div><p>${state.resumoIA.pontos_atencao}</p>`:""}
-      ${state.resumoIA.recomendacoes?`<div class="sec-title" style="color:#d97706">Recomendações</div><p>${state.resumoIA.recomendacoes}</p>`:""}
-      ${state.resumoIA.indicadores?`<div class="sec-title">Indicadores</div><p>${state.resumoIA.indicadores}</p>`:""}
+      <div class="dia"><div><div class="dia-data" style="font-size:17pt">Análise do período</div><div class="dia-sem">Consolidado gerado com apoio de IA</div></div></div>
+      <div class="sec"><span></span>Resumo executivo</div><p>${E(R.resumo||"")}</p>
+      <div class="sec"><span style="background:#16a34a"></span>Produtividade</div><p>${E(R.produtividade||"")}</p>
+      ${R.pontos_atencao?`<div class="sec"><span style="background:#dc2626"></span>Pontos de atenção</div><p>${E(R.pontos_atencao)}</p>`:""}
+      ${R.recomendacoes?`<div class="sec"><span style="background:#d97706"></span>Recomendações</div><p>${E(R.recomendacoes)}</p>`:""}
+      ${R.indicadores?`<div class="sec"><span></span>Indicadores</div><p>${E(typeof R.indicadores==="object"?Object.entries(R.indicadores).map(([k,v])=>k+": "+v).join(" · "):R.indicadores)}</p>`:""}
     </div>` : "";
 
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Diário de Obra — MGI PRO</title>
+  const ef=registros.reduce((a,d)=>a+(d.mo||[]).reduce((b,m)=>b+num(m.qtd),0),0);
+  const chuva=registros.filter(d=>d.chuvaH&&!/^n[ãa]o|sem/i.test(d.chuvaH)).length, paradas=registros.filter(d=>d.parou&&d.parou!=="Não").length;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Diário de Obra — ${E(ob)}</title>
 <style>
-  @page{margin:15mm 12mm}
-  *{box-sizing:border-box;margin:0;padding:0;font-family:'Helvetica',sans-serif}
-  body{color:#1f2937;font-size:11pt;line-height:1.45}
-  .cover{text-align:center;padding:40mm 0 20mm;page-break-after:always}
-  .cover img{width:36mm;height:36mm;object-fit:contain;margin-bottom:12mm}
-  .cover h1{font-size:22pt;color:#0e7490;margin-bottom:4mm}
-  .cover h2{font-size:14pt;color:#15803d;font-weight:600;margin-bottom:14mm}
-  .cover .info{font-size:10pt;color:#475569;line-height:1.8}
-  .page{page-break-after:always;padding-bottom:10mm}
-  .page:last-child{page-break-after:auto}
-  .reg-header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0e7490;padding-bottom:6mm;margin-bottom:6mm}
-  .reg-date{font-size:18pt;font-weight:800;color:#0e7490}
-  .reg-day{font-size:10pt;color:#64748b;text-transform:uppercase;letter-spacing:.05em}
-  .reg-tempo{font-size:14pt}
-  .infotable{width:100%;border-collapse:collapse;margin-bottom:6mm;font-size:9.5pt}
-  .infotable td{padding:3mm 4mm;border:1px solid #e5e7eb}
-  .sec-title{font-size:10.5pt;font-weight:700;color:#0e7490;text-transform:uppercase;letter-spacing:.05em;margin-top:5mm;margin-bottom:3mm;padding-bottom:1.5mm;border-bottom:1px solid #e5e7eb}
-  .sec-title.red{color:#b91c1c}
-  .datatable{width:100%;border-collapse:collapse;margin-bottom:4mm;font-size:9.5pt}
-  .datatable th{background:#f3f4f6;text-align:left;padding:2.5mm 4mm;border:1px solid #e5e7eb;color:#374151}
-  .datatable td{padding:2.5mm 4mm;border:1px solid #e5e7eb}
-  ul{margin-left:8mm;margin-bottom:4mm;font-size:10pt}
-  ul li{margin-bottom:1.5mm}
-  .loc{color:#6b7280;font-size:9pt}
-  p{font-size:10pt;margin-bottom:3mm}
-  .photos{display:flex;flex-wrap:wrap;gap:3mm;margin-top:3mm;margin-bottom:5mm}
-  .photos img{width:55mm;height:40mm;object-fit:cover;border-radius:2mm;border:1px solid #d1d5db}
-  .signs{width:100%;margin-top:10mm;font-size:9pt;color:#475569}
-  .signs td{width:50%;text-align:center;padding:0 6mm;vertical-align:bottom}
-  .sign-line{border-top:1px solid #1f2937;margin-bottom:2mm;padding-top:2mm}
-  .footer{position:fixed;bottom:6mm;left:12mm;right:12mm;font-size:8pt;color:#9ca3af;text-align:center;border-top:1px solid #e5e7eb;padding-top:2mm}
-  h2{font-size:14pt;margin-bottom:6mm}
+  @page{margin:14mm 13mm 16mm}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1e293b;font-size:10pt;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .capa{min-height:215mm;display:flex;flex-direction:column;page-break-after:always}
+  .capa-faixa{height:5mm;border-radius:3mm;background:linear-gradient(90deg,#0e7490,#14b8a6,#16a34a)}
+  .capa-c{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 6mm}
+  .capa-c img{max-height:30mm;max-width:80mm;object-fit:contain;margin-bottom:16mm}
+  .capa-k{font-size:10pt;font-weight:700;letter-spacing:.2em;color:#0e7490;text-transform:uppercase;margin-bottom:3mm}
+  .capa-c h1{font-size:34pt;line-height:1.05;font-weight:800;color:#0f172a;margin-bottom:5mm}
+  .capa-o{font-size:14pt;color:#334155;margin-bottom:14mm}
+  .capa-g{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;width:100%}
+  .capa-g div{background:#f1f5f9;border-radius:3mm;padding:4mm 5mm}
+  .capa-g span{display:block;font-size:7.5pt;color:#64748b;text-transform:uppercase;letter-spacing:.08em;margin-bottom:1mm}
+  .capa-g b{font-size:12pt;color:#0f172a}
+  .page+.page{page-break-before:always}
+  .dia{display:flex;justify-content:space-between;align-items:flex-end;padding:0 0 4mm;margin-bottom:5mm;border-bottom:2px solid #e2e8f0}
+  .dia-data{font-size:22pt;font-weight:800;color:#0f172a;line-height:1}
+  .dia-sem{font-size:9pt;color:#64748b;margin-top:1.5mm}
+  .dia-tempo{background:#ecfeff;color:#0e7490;border-radius:10mm;padding:1.5mm 4mm;font-size:9pt;font-weight:600}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin-bottom:4mm}
+  .kpi{border:1px solid #e2e8f0;border-radius:3mm;padding:3mm 4mm;border-top:3px solid #0e7490}
+  .kpi.alerta{border-top-color:#dc2626}
+  .kpi b{display:block;font-size:12.5pt;color:#0f172a}
+  .kpi span{font-size:7.5pt;color:#64748b;text-transform:uppercase;letter-spacing:.06em}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:2mm 6mm;background:#f8fafc;border-radius:3mm;padding:4mm 5mm;margin-bottom:2mm}
+  .grid span{display:block;font-size:7.5pt;color:#64748b;text-transform:uppercase;letter-spacing:.06em}
+  .grid b{font-size:10pt;font-weight:600}
+  .sec{display:flex;align-items:center;gap:2.5mm;font-size:9pt;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:.08em;margin:6mm 0 2.5mm;break-after:avoid}
+  .sec span{width:1.2mm;height:4.5mm;border-radius:1mm;background:#0e7490;display:inline-block}
+  .at{list-style:none}
+  .at li{padding:2.2mm 0;border-bottom:1px solid #f1f5f9;display:flex;justify-content:space-between;gap:4mm;break-inside:avoid}
+  .at-d{font-weight:500}
+  .at-m{color:#64748b;font-size:8.5pt;white-space:nowrap}
+  .duas{display:grid;grid-template-columns:1fr 1fr;gap:5mm}
+  .tb{width:100%;border-collapse:separate;border-spacing:0;font-size:9pt;border:1px solid #e2e8f0;border-radius:2.5mm;overflow:hidden}
+  .tb th{background:#f1f5f9;text-align:left;padding:2mm 3mm;font-size:7.5pt;text-transform:uppercase;letter-spacing:.05em;color:#475569}
+  .tb td{padding:2mm 3mm;border-top:1px solid #f1f5f9}
+  .tb .n{text-align:right}
+  .oc{border:1px solid #e2e8f0;border-left:4px solid #0e7490;border-radius:2.5mm;padding:2.5mm 4mm;margin-bottom:2mm;break-inside:avoid}
+  .oc-t{font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5mm}
+  p{margin-bottom:2mm}
+  .obs{background:#f8fafc;border-radius:2.5mm;padding:3mm 4mm}
+  .photos{display:grid;grid-template-columns:repeat(3,1fr);gap:2.5mm}
+  .photos img{width:100%;height:42mm;object-fit:cover;border-radius:2.5mm;break-inside:avoid}
+  .ass{width:70mm;margin:12mm auto 0;text-align:center;break-inside:avoid}
+  .ass img{max-height:20mm;max-width:60mm;display:block;margin:0 auto 1mm}
+  .ass-l{border-top:1px solid #334155;margin-bottom:1.5mm}
+  .ass-n{font-size:9.5pt;font-weight:600}
+  .ass-c{font-size:8pt;color:#64748b}
+  .footer{position:fixed;bottom:5mm;left:13mm;right:13mm;font-size:7.5pt;color:#94a3b8;text-align:center}
 </style>
 </head><body>
-<div class="cover">
-  <img src="${logo}"/>
-  <h1>DIÁRIO DE OBRA</h1>
-  <h2>MGI PRO · Massei Gestão Integrada</h2>
-  <div class="info">
-    <div><b>Obra:</b> ${isoState.obra || registros[0]?.obra || "—"}</div>
-    <div><b>Período:</b> ${registros[0]?.data||"—"} a ${registros[registros.length-1]?.data||"—"}</div>
-    <div><b>Registros:</b> ${registros.length}</div>
-    <div style="margin-top:8mm;font-style:italic">"Qualidade Constrói Confiança"</div>
+<div class="capa">
+  <div class="capa-faixa"></div>
+  <div class="capa-c">
+    <img src="${logo}"/>
+    <div class="capa-k">Relatório</div>
+    <h1>Diário de Obra</h1>
+    <div class="capa-o">${E(ob)}</div>
+    <div class="capa-g">
+      <div><span>Período</span><b>${fmtData(registros[0]?.data)} a ${fmtData(registros[registros.length-1]?.data)}</b></div>
+      <div><span>Registros</span><b>${registros.length}</b></div>
+      <div><span>Efetivo somado</span><b>${ef||"—"}</b></div>
+      <div><span>Dias com chuva / parada</span><b>${chuva} / ${paradas}</b></div>
+    </div>
   </div>
+  <div class="capa-faixa" style="height:2mm;opacity:.5"></div>
 </div>
 ${registrosHTML}
 ${iaHTML}
@@ -3507,7 +3523,7 @@ function _mgiMarca(html){
   const css=`<style>.cli-h{display:flex;align-items:center;gap:5mm;padding:0 0 3mm;margin:0 0 4mm;border-bottom:1px solid #d1d5db}.cli-l{height:14mm;max-width:45mm;object-fit:contain}.cli-l2{height:12mm;max-width:40mm;object-fit:contain;margin-left:auto}.cli-t{display:flex;flex-direction:column;font-size:8.5pt;color:#374151;line-height:1.35}.cli-t b{font-size:10pt;color:#111827}.cli-rod{font-size:7pt;color:#9ca3af;text-align:center;margin-top:6mm}</style>`;
   html=html.replace(/<\/head>/i,css+"</head>");
   html=html.replace(/<body([^>]*)>/i,`<body$1>${faixa}`);
-  if(!/class="footer"/.test(html)) html=html.replace(/<\/body>/i,`<div class="cli-rod">Gerado pelo app MGI PRO em ${new Date().toLocaleString("pt-BR")}</div></body>`);
+  if(!/class="footer"/.test(html)) html=html.replace(/<\/body>/i,`<div class="cli-rod">Elaborado pelo app MGI PRO™ em ${new Date().toLocaleString("pt-BR")}</div></body>`);
   return html;
 }
 // Relatórios: sem "MGI PRO · Massei Gestão Integrada" no corpo; só o rodapé diz que foi gerado pelo app MGI PRO
@@ -3517,12 +3533,26 @@ function _mgiRodape(html){
     .replace(/<div style="margin-top:8mm;font-style:italic;color:#6b7280">MGI PRO · Massei Gestão Integrada<\/div>/g,"")
     .replace(/MGI PRO · Massei Gestão Integrada · Gerado em ([^<]+)/g,"Gerado pelo app MGI PRO em $1")
     .replace(/ pelo MGI PRO, Massei Gestão Integrada\./g," pelo app MGI PRO.")
+    .replace(/<div[^>]*>\s*[“"]?Qualidade Constr[óo]i Confian[çc]a[”"]?\s*<\/div>/gi,"").replace(/\s*·?\s*[“"]Qualidade Constr[óo]i Confian[çc]a[”"]/gi,"")
     .replace(/(class="footer">)MGI PRO, Massei Gestão Integrada\./g,"$1Gerado pelo app MGI PRO em "+qd+".");
   return html;
+}
+// v93: rodapé "Elaborado pelo app MGI PRO™" + direitos autorais e marca
+const MGI_MARCA="™"; // trocar para "®" quando o INPI conceder o registro da marca MGI PRO
+function _mgiDireitos(html){
+  html=html.replace(/Gerado pelo app MGI PRO(™|®)?/g,"Elaborado pelo app MGI PRO"+MGI_MARCA);
+  if(/mgi-dir/.test(html)) return html;
+  const ano=new Date().getFullYear();
+  const css='<style>.mgi-dir{font-size:6.5pt;color:#9ca3af;text-align:center;margin-top:1.5mm;line-height:1.4}</style>';
+  const txt=`<div class="mgi-dir">© ${ano} Massei Gestão Integrada Ltda. Todos os direitos reservados. MGI PRO${MGI_MARCA} é marca da Massei Gestão Integrada Ltda. Software protegido pela Lei 9.609/98.</div>`;
+  html=html.replace(/<\/head>/i,css+"</head>");
+  const i=html.lastIndexOf("</body>");
+  return i<0?html+txt:html.slice(0,i)+txt+html.slice(i);
 }
 function abrirJanelaPDF(html){
   try{ html=_mgiRodape(html); }catch(e){}
   try{ html=_mgiMarca(html); }catch(e){}
+  try{ html=_mgiDireitos(html); }catch(e){}
   const w = window.open("", "_blank");
   if(!w){ alert("O navegador bloqueou a abertura da janela. Permita pop-ups para este site."); return; }
   // Rodapé no fim do documento (fixo, ele passava por cima do texto no pé da página)
@@ -6646,6 +6676,11 @@ window.mgiDfPuxar=function(){
   guardar(); aplicar(j,"Trazido do que foi registrado no app");
 };
 
+// Texto da IA como registro do engenheiro em campo: tira frases que falam da foto ou do que "não dá para ver"
+function semFoto(o){ const RX=/\b(fotos?|imagens?|fotogr[aá]fic\w*)\b|n[ãa]o (é|foi|e) poss[ií]vel (identificar|ver|visualizar|confirmar|determinar|afirmar)|n[ãa]o (pode|podem|p[ôo]de) ser (identificad|visualizad|confirmad|determinad|vist)\w*/i;
+  const limpa=t=>String(t).split(/(?<=[.!?])\s+/).filter(f=>!RX.test(f)).join(" ").trim();
+  const v=x=> typeof x==="string"?limpa(x):Array.isArray(x)?x.map(v):(x&&typeof x==="object")?Object.fromEntries(Object.entries(x).map(([k,y])=>[k,v(y)])):x;
+  try{ return v(o); }catch(e){ return o; } }
 // ─────────── 5. IA pelas fotos do dia ───────────
 async function paraBase64(src){
   let blob; if(String(src).startsWith("data:")){ blob=await (await fetch(src)).blob(); } else { const r=await fetch(src); if(!r.ok) throw 0; blob=await r.blob(); }
@@ -6658,8 +6693,8 @@ window.mgiDfFotos=async function(btn){
   if(btn){ btn.disabled=true; btn.querySelector("b").textContent="Analisando..."; }
   try{ const imgs=[]; for(const f of fotos){ try{ imgs.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await paraBase64(f)}}); }catch(e){} }
     if(!imgs.length) throw new Error("Não consegui ler as fotos. Tente tirar de novo pelo app.");
-    guardar(); const r=await callAnthropicAPI([{role:"user",content:[...imgs,{type:"text",text:`DIARIO_FACIL_FOTOS. Fotos de um dia de obra de saneamento/construção civil.\n${contexto()}\nDescreva as atividades executadas que aparecem nas fotos, os equipamentos visíveis e as ocorrências relevantes de segurança, meio ambiente ou qualidade (ex.: vala sem escoramento, falta de sinalização, trabalhador sem EPI, material exposto, água acumulada). Não invente quantidades nem locais.\n${ESQUEMA}`}]}],1200);
-    aplicar(lerJSON(r),"IA analisou "+imgs.length+" foto(s)");
+    guardar(); const r=await callAnthropicAPI([{role:"user",content:[...imgs,{type:"text",text:`DIARIO_FACIL_FOTOS. Fotos de um dia de obra de saneamento/construção civil.\n${contexto()}\nEscreva como o engenheiro responsável que esteve na frente de serviço e registra no diário o que constatou em campo: linguagem técnica de diário de obra, impessoal (ex.: "Executada escavação…", "Constatada água acumulada no fundo da cava…"). Registre as atividades executadas, os equipamentos em uso e as ocorrências de segurança, meio ambiente ou qualidade (ex.: vala sem escoramento, falta de sinalização, trabalhador sem EPI, material exposto, água acumulada). NUNCA mencione foto, imagem ou registro fotográfico, e nunca escreva que algo "não pode ser identificado", "não é possível ver" ou "não foi possível confirmar": registre só o que foi constatado e simplesmente omita o que não puder afirmar. Não invente causas, quantidades nem locais.\n${ESQUEMA}`}]}],1200);
+    aplicar(semFoto(lerJSON(r)),"IA analisou "+imgs.length+" foto(s)");
   }catch(e){ alert(e.message||"Não foi possível analisar as fotos agora."); }
   finally{ if(btn){ btn.disabled=false; btn.querySelector("b").textContent="IA pelas fotos"; } }
 };
@@ -7056,6 +7091,9 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v93: rodapé de todos os relatórios "Elaborado pelo app MGI PRO™" + © Massei Gestão Integrada Ltda., direitos reservados e marca
+// MGI PRO · v92: diário de obra em PDF com visual novo (capa, indicadores do dia, cartões de ocorrência), só a assinatura do responsável técnico, sem "Qualidade Constrói Confiança"; IA pelas fotos escreve como o engenheiro em campo
+// MGI PRO · v92 (parcial): IA pelas fotos do diário escreve como o engenheiro em campo (sem "pelas fotos não é possível…"); frases assim são removidas
 // MGI PRO · v91: relatórios sem "MGI PRO · Massei Gestão Integrada" na capa/corpo; rodapé "Gerado pelo app MGI PRO em data e hora"
 // MGI PRO · v90: saudação mostra o balão na hora e espera a voz com nome/empresa/obra até 20 s (antes 4 s); deixa pronta a fala dos outros turnos
 // MGI PRO · v89: saudação do Sigi com a voz do Thiago falando o nome da pessoa, da empresa e da obra (função sigiVoz no Firebase; se falhar, usa o áudio fixo)
