@@ -7045,6 +7045,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v87: saudação do Sigi uma vez por turno (manhã, tarde e noite)
 // MGI PRO · v86: Sigi cumprimenta toda vez que o app abre (nome, empresa e obra, com bom dia/boa tarde/boa noite na voz do Thiago); "Pergunte ao MGI" virou "Pergunte ao Sigi"; falas automáticas em fila
 // MGI PRO · v85: Sigi com o certificado quando a obra fecha o mês sem nenhuma NC aberta (com a voz do Thiago)
 // MGI PRO · v84: Sigi, o mascote da Massei, como guia: tour de boas-vindas, telas vazias, tudo conforme, NC, prazo, ajuda, DDS, andamento guardado, sem internet e assinatura; voz do Thiago; dá para desligar
@@ -8962,7 +8963,8 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   setTimeout(function(){ try{ mgiSigiCertificado(false); }catch(e){} },7000);
 
   // 12. Saudação toda vez que o app abre: nome da pessoa, empresa e obra
-  window.mgiSigiOla=function(){ try{ var h=new Date().getHours(), p=h<12?["Bom dia","bom-dia"]:h<18?["Boa tarde","boa-tarde"]:["Boa noite","boa-noite"];
+  window.mgiSigiOla=function(forcar){ try{ var h=new Date().getHours(), p=h<12?["Bom dia","bom-dia"]:h<18?["Boa tarde","boa-tarde"]:["Boa noite","boa-noite"];
+      var d=new Date(), turno=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()+"|"+p[1]; if(!forcar){ var ja=""; try{ ja=localStorage.getItem("mgi_sigi_ola")||""; }catch(e){} if(ja===turno) return; try{ localStorage.setItem("mgi_sigi_ola",turno); }catch(e){} }
       var U=window.MGI_USER||{}, nome=String(U.nome||"").trim().split(/\s+/)[0]||"", emp=(window.MGI_EMPRESA&&window.MGI_EMPRESA.nome)||"", ob=((state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{}).nome||"";
       fala({pose:"ola",texto:"<b>"+p[0]+(nome?", "+esc(nome):"")+"!</b> 👋 "+(emp?"Que bom te ver por aqui na <b>"+esc(emp)+"</b>. ":"")+"Bora deixar "+(ob?"a obra <b>"+esc(ob)+"</b>":"a obra")+" tudo conforme"+(h<18?" hoje":"")+"?",audio:p[1],dur:7000,fila:true}); }catch(e){} };
   (function(){ var n=0; var iv=setInterval(function(){ n++; if(n>40){ clearInterval(iv); return; } if(document.getElementById("mgi-tut")) return; if(!window.MGI_USER&&n<12) return; clearInterval(iv); mgiSigiOla(); },500); })();
