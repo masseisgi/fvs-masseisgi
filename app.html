@@ -7045,6 +7045,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v89: saudação do Sigi com a voz do Thiago falando o nome da pessoa, da empresa e da obra (função sigiVoz no Firebase; se falhar, usa o áudio fixo)
 // MGI PRO · v88: voz do Sigi ligada por padrão (fala sozinho; cada um pode desligar); se o navegador bloquear, toca no primeiro toque na tela
 // MGI PRO · v87: saudação do Sigi uma vez por turno (manhã, tarde e noite)
 // MGI PRO · v86: Sigi cumprimenta toda vez que o app abre (nome, empresa e obra, com bom dia/boa tarde/boa noite na voz do Thiago); "Pergunte ao MGI" virou "Pergunte ao Sigi"; falas automáticas em fila
@@ -8877,7 +8878,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   var aud=null;
   var pend=null;
   function soltar(){ document.removeEventListener("pointerdown",soltar,true); document.removeEventListener("keydown",soltar,true); var n=pend; pend=null; if(n&&document.getElementById("sg-toast")) tocar(n); }
-  function tocar(n){ if(!vozOn()||!n) return; try{ if(aud) aud.pause(); aud=new Audio(B+n+".mp3"); var p=aud.play(); if(p&&p.catch) p.catch(function(){ /* navegador só libera som depois do primeiro toque: toca assim que a pessoa tocar na tela */ pend=n; document.addEventListener("pointerdown",soltar,true); document.addEventListener("keydown",soltar,true); }); }catch(e){} }
+  function tocar(n){ if(!vozOn()||!n) return; try{ if(aud) aud.pause(); aud=new Audio(/^(data:|blob:|https?:)/.test(n)?n:B+n+".mp3"); var p=aud.play(); if(p&&p.catch) p.catch(function(){ /* navegador só libera som depois do primeiro toque: toca assim que a pessoa tocar na tela */ pend=n; document.addEventListener("pointerdown",soltar,true); document.addEventListener("keydown",soltar,true); }); }catch(e){} }
   function parar(){ try{ if(aud) aud.pause(); }catch(e){} }
   function img(p){ return B+p+".webp"; }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
@@ -8969,7 +8970,15 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   window.mgiSigiOla=function(forcar){ try{ var h=new Date().getHours(), p=h<12?["Bom dia","bom-dia"]:h<18?["Boa tarde","boa-tarde"]:["Boa noite","boa-noite"];
       var d=new Date(), turno=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()+"|"+p[1]; if(!forcar){ var ja=""; try{ ja=localStorage.getItem("mgi_sigi_ola")||""; }catch(e){} if(ja===turno) return; try{ localStorage.setItem("mgi_sigi_ola",turno); }catch(e){} }
       var U=window.MGI_USER||{}, nome=String(U.nome||"").trim().split(/\s+/)[0]||"", emp=(window.MGI_EMPRESA&&window.MGI_EMPRESA.nome)||"", ob=((state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{}).nome||"";
-      fala({pose:"ola",texto:"<b>"+p[0]+(nome?", "+esc(nome):"")+"!</b> 👋 "+(emp?"Que bom te ver por aqui na <b>"+esc(emp)+"</b>. ":"")+"Bora deixar "+(ob?"a obra <b>"+esc(ob)+"</b>":"a obra")+" tudo conforme"+(h<18?" hoje":"")+"?",audio:p[1],dur:7000,fila:true}); }catch(e){} };
+      var mostrar=function(a){ fala({pose:"ola",texto:"<b>"+p[0]+(nome?", "+esc(nome):"")+"!</b> 👋 "+(emp?"Que bom te ver por aqui na <b>"+esc(emp)+"</b>. ":"")+"Bora deixar "+(ob?"a obra <b>"+esc(ob)+"</b>":"a obra")+" tudo conforme"+(h<18?" hoje":"")+"?",audio:a||p[1],dur:9000,fila:true}); };
+      // voz com o nome da pessoa, da empresa e da obra (gerada uma vez no servidor e guardada no aparelho)
+      var ck="mgi_sigi_voz|"+p[1]+"|"+(U.uid||U.email||"")+"|"+(state.obraAtual||"")+"|"+nome+"|"+emp+"|"+ob, guard=null; try{ guard=localStorage.getItem(ck); }catch(e){}
+      if(guard) return mostrar("data:audio/mpeg;base64,"+guard);
+      if(!vozOn()||typeof firebase==="undefined"||!firebase.apps||!firebase.apps.length||!U.uid) return mostrar();
+      var feito=false; var t=setTimeout(function(){ if(feito) return; feito=true; mostrar(); },4000);
+      firebase.app().functions("southamerica-east1").httpsCallable("sigiVoz")({turno:p[1],obraId:state.obraAtual||null}).then(function(r){ var a=r&&r.data&&r.data.audio; if(a){ try{ Object.keys(localStorage).filter(function(k){ return k.indexOf("mgi_sigi_voz|")===0&&k.indexOf("|"+p[1]+"|")<0; }).slice(0,-6).forEach(function(k){ localStorage.removeItem(k); }); localStorage.setItem(ck,a); }catch(e){} }
+        if(feito) return; feito=true; clearTimeout(t); mostrar(a?"data:audio/mpeg;base64,"+a:null); }).catch(function(){ if(feito) return; feito=true; clearTimeout(t); mostrar(); });
+    }catch(e){} };
   (function(){ var n=0; var iv=setInterval(function(){ n++; if(n>40){ clearInterval(iv); return; } if(document.getElementById("mgi-tut")) return; if(!window.MGI_USER&&n<12) return; clearInterval(iv); mgiSigiOla(); },500); })();
 
   // Preferências do Sigi (menu Mais opções)
