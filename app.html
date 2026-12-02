@@ -2070,6 +2070,7 @@ function diaSemana(dataISO){
 function renderDiarioForm(){
   if(!state.diarioAtual) state.diarioAtual = novoRegistroDiario();
   const d = state.diarioAtual;
+  try{ _mgiDiarioLimpo(d); }catch(e){}
   // Preenche os campos
   const setVal = (id, val) => { const el = document.getElementById(id); if(el) el.value = val||""; };
   setVal("d-data", d.data);
@@ -2599,7 +2600,26 @@ function exportarPDF(){
   setTimeout(()=>{ w.print(); }, 600);
 }
 
+// v94: texto do diário como registro do engenheiro em campo (sem "pelas fotos", "não é possível identificar" etc.)
+window.mgiSemFoto=function(t){
+  if(t==null) return t; let x=String(t);
+  const F="(?:fotos?|imagens?|registros? fotogr[aá]fic\\w*|fotografias?)";
+  x=x.replace(/\s*Registros? fotogr[aá]fic\w*\s+(?:feitos?|realizad\w*|tirad\w*|obtid\w*)\s+(?:entre|às|as|de)\s+\d{1,2}[:h]\d{2}(?:\s*(?:e|a|às|até)\s*\d{1,2}[:h]\d{2})?\s*\.?/gi,". ");
+  x=x.replace(new RegExp("\\b(?:conforme|segundo|de acordo com)\\s+(?:as?|os?)\\s+"+F+",?\\s*","gi"),"");
+  x=x.replace(new RegExp("\\b(?:as?|os?|nas?|pelas?|nos?)\\s+"+F+"\\s+(?:mostram|mostra|indicam|indica|evidenciam|evidencia|registram|registra|apresentam|apresenta|revelam|revela|exibem|exibe)\\s+(?:que\\s+)?(?:(?:a|o|as|os)\\s+)?","gi"),"\u0001");
+  x=x.replace(new RegExp("\\s*,?\\s*(?:vis[ií]ve(?:l|is)\\s+)?(?:nas?|pelas?|nos?|pelos?|em)\\s+"+F+"\\b","gi"),"");
+  x=x.replace(/\u0001(\S)/g,(m,c)=>c.toUpperCase()).replace(/\u0001/g,"");
+  x=x.replace(/\b(?:ao fundo|em segundo plano|em primeiro plano|no canto d[ao] (?:foto|imagem)),?\s+(?:h[áa]|havia|aparecem?|observa-se|nota-se|v[êe]-se)\s+/gi,"No local, há ").replace(/\b(?:ao fundo|em segundo plano|em primeiro plano)\b/gi,"no local");
+  const RUIM=new RegExp("\\b"+F+"\\b|\\bfotogr[aá]fic|n[ãa]o\\s+(?:[ée]|foi|era|s[ãa]o)\\s+poss[ií]vel\\s+(?:identificar|ver|visualizar|confirmar|determinar|afirmar|precisar|avaliar|verificar)|n[ãa]o\\s+(?:pode|podem|p[ôo]de|puderam|p[ôo]de)\\s+ser\\s+(?:identificad|visualizad|confirmad|determinad|vist|avaliad|verificad)|n[ãa]o\\s+(?:aparece|aparecem|[ée]\\s+vis[ií]vel|s[ãa]o\\s+vis[ií]veis|est[aá]\\s+vis[ií]vel|est[ãa]o\\s+vis[ií]veis|d[aá]\\s+para\\s+(?:ver|identificar))|sem\\s+(?:como|possibilidade\\s+de)\\s+(?:identificar|confirmar|verificar)","i");
+  const linhas=x.split(/\n/).map(l=>l.split(/(?<=[.!?])\s+/).map(f=>f.trim()).filter(f=>f&&f!=="."&&!RUIM.test(f)).join(" "));
+  return linhas.map(l=>l.replace(/(^|[.!?]\s+)([a-zà-ú])/g,(m,p,c)=>p+c.toUpperCase())).filter((l,i,a)=>l||(i>0&&a[i-1])).join("\n").replace(/\s+\./g,".").replace(/\.{2,}/g,".").replace(/[ \t]{2,}/g," ").trim();
+};
+function _mgiDiarioLimpo(d){ if(!d||typeof d!=="object") return d; const f=window.mgiSemFoto;
+  (d.atividades||[]).forEach(a=>{ if(a&&a.desc) a.desc=f(a.desc); });
+  (d.ocorrencias||[]).forEach(o=>{ if(o&&o.desc) o.desc=f(o.desc); });
+  if(d.obs) d.obs=f(d.obs); return d; }
 function gerarHTMLPDF(registros, incluirIA, incluirFotos){
+  try{ registros=registros.map(r=>_mgiDiarioLimpo(JSON.parse(JSON.stringify(r)))); }catch(e){}
   const logo = document.querySelector(".logo-img").src;
   const isoState = state.info;
   const E = v => String(v==null?"":v).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
@@ -6677,9 +6697,8 @@ window.mgiDfPuxar=function(){
 };
 
 // Texto da IA como registro do engenheiro em campo: tira frases que falam da foto ou do que "não dá para ver"
-function semFoto(o){ const RX=/\b(fotos?|imagens?|fotogr[aá]fic\w*)\b|n[ãa]o (é|foi|e) poss[ií]vel (identificar|ver|visualizar|confirmar|determinar|afirmar)|n[ãa]o (pode|podem|p[ôo]de) ser (identificad|visualizad|confirmad|determinad|vist)\w*/i;
-  const limpa=t=>String(t).split(/(?<=[.!?])\s+/).filter(f=>!RX.test(f)).join(" ").trim();
-  const v=x=> typeof x==="string"?limpa(x):Array.isArray(x)?x.map(v):(x&&typeof x==="object")?Object.fromEntries(Object.entries(x).map(([k,y])=>[k,v(y)])):x;
+function semFoto(o){
+  const v=x=> typeof x==="string"?window.mgiSemFoto(x):Array.isArray(x)?x.map(v):(x&&typeof x==="object")?Object.fromEntries(Object.entries(x).map(([k,y])=>[k,v(y)])):x;
   try{ return v(o); }catch(e){ return o; } }
 // ─────────── 5. IA pelas fotos do dia ───────────
 async function paraBase64(src){
@@ -7091,6 +7110,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v94: texto do diário limpo de referências a foto ("pelas fotos", "não é possível identificar", "registros fotográficos feitos entre…") no formulário, na IA e no PDF
 // MGI PRO · v93: rodapé de todos os relatórios "Elaborado pelo app MGI PRO™" + © Massei Gestão Integrada Ltda., direitos reservados e marca
 // MGI PRO · v92: diário de obra em PDF com visual novo (capa, indicadores do dia, cartões de ocorrência), só a assinatura do responsável técnico, sem "Qualidade Constrói Confiança"; IA pelas fotos escreve como o engenheiro em campo
 // MGI PRO · v92 (parcial): IA pelas fotos do diário escreve como o engenheiro em campo (sem "pelas fotos não é possível…"); frases assim são removidas
