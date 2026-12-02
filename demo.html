@@ -7156,6 +7156,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v88: voz do Sigi ligada por padrão (fala sozinho; cada um pode desligar); se o navegador bloquear, toca no primeiro toque na tela
 // MGI PRO · v87: saudação do Sigi uma vez por turno (manhã, tarde e noite)
 // MGI PRO · v86: Sigi cumprimenta toda vez que o app abre (nome, empresa e obra, com bom dia/boa tarde/boa noite na voz do Thiago); "Pergunte ao MGI" virou "Pergunte ao Sigi"; falas automáticas em fila
 // MGI PRO · v85: Sigi com o certificado quando a obra fecha o mês sem nenhuma NC aberta (com a voz do Thiago)
@@ -8983,9 +8984,11 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   function setCfg(o){ try{ localStorage.setItem("mgi_sigi",JSON.stringify(Object.assign(cfg(),o))); }catch(e){} }
   function ligado(){ return cfg().off!==true; }
   function vozOn(){ return cfg().voz!==false; }
-  function auto(){ return cfg().auto===true; }
+  function auto(){ return cfg().auto!==false&&cfg().voz!==false; }
   var aud=null;
-  function tocar(n){ if(!vozOn()||!n) return; try{ if(aud) aud.pause(); aud=new Audio(B+n+".mp3"); var p=aud.play(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
+  var pend=null;
+  function soltar(){ document.removeEventListener("pointerdown",soltar,true); document.removeEventListener("keydown",soltar,true); var n=pend; pend=null; if(n&&document.getElementById("sg-toast")) tocar(n); }
+  function tocar(n){ if(!vozOn()||!n) return; try{ if(aud) aud.pause(); aud=new Audio(B+n+".mp3"); var p=aud.play(); if(p&&p.catch) p.catch(function(){ /* navegador só libera som depois do primeiro toque: toca assim que a pessoa tocar na tela */ pend=n; document.addEventListener("pointerdown",soltar,true); document.addEventListener("keydown",soltar,true); }); }catch(e){} }
   function parar(){ try{ if(aud) aud.pause(); }catch(e){} }
   function img(p){ return B+p+".webp"; }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
@@ -9083,7 +9086,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   // Preferências do Sigi (menu Mais opções)
   function modal(h){ var m=document.getElementById("ficha-modal"); if(!m){ m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); } m.onclick=function(e){ if(e.target===m) m.remove(); }; m.innerHTML='<div class="fm-box rg-box">'+h+'</div>'; return m; }
   window.mgiSigiCfg=function(){ var c=cfg(); modal('<h3>🤖 Sigi, o assistente</h3>'+card("usando-celular","Eu aviso quando algo precisa de atenção e comemoro quando está tudo conforme. Você escolhe como quer que eu apareça.","")+
-    '<div class="sg-cfg"><label><input type="checkbox" id="sg-on"'+(c.off!==true?" checked":"")+'><span>Mostrar o Sigi<small>Dicas, avisos e comemorações nas telas.</small></span></label><label><input type="checkbox" id="sg-voz"'+(c.voz!==false?" checked":"")+'><span>Voz do Sigi<small>Mostra o botão 🔊 Ouvir.</small></span></label><label><input type="checkbox" id="sg-auto"'+(c.auto===true?" checked":"")+'><span>Falar sozinho<small>Toca o áudio assim que o Sigi aparece. Na obra, deixe desligado.</small></span></label></div>'+
+    '<div class="sg-cfg"><label><input type="checkbox" id="sg-on"'+(c.off!==true?" checked":"")+'><span>Mostrar o Sigi<small>Dicas, avisos e comemorações nas telas.</small></span></label><label><input type="checkbox" id="sg-voz"'+(c.voz!==false?" checked":"")+'><span>Voz do Sigi<small>Mostra o botão 🔊 Ouvir.</small></span></label><label><input type="checkbox" id="sg-auto"'+(c.auto!==false?" checked":"")+'><span>Falar sozinho<small>Toca o áudio assim que o Sigi aparece. Desmarque para ele só falar quando tocar em 🔊.</small></span></label></div>'+
     '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFechar();mgiTutorial(true)">▶ Ver o tour</button><button class="ac5-save" onclick="mgiSigiSalvar()">Salvar</button></div>'); };
   window.mgiSigiSalvar=function(){ var g=function(i){ var e=document.getElementById(i); return !!(e&&e.checked); }; setCfg({off:!g("sg-on"),voz:g("sg-voz"),auto:g("sg-auto")}); if(typeof mgiFechar==="function") mgiFechar(); else { var m=document.getElementById("ficha-modal"); if(m) m.remove(); } if(g("sg-on")) fala({pose:"joinha",texto:"Prontinho, configurei do seu jeito!",dur:4000}); };
 })();
