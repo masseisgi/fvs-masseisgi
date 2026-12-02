@@ -3,7 +3,7 @@
 
 // IMPORTANTE: ao publicar nova versão do app, incremente este número.
 // Isso força todos os dispositivos a baixarem a versão nova (limpa cache antigo).
-const CACHE_NAME = 'mgi-pro-v95';
+const CACHE_NAME = 'mgi-pro-v96';
 
 const ASSETS = [
   './manifest.json',
@@ -65,7 +65,7 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  try { const u = new URL(event.request.url); if (/\/(admin|login|demo)\.html$/.test(u.pathname)) return; } catch(e) {}
+  try { const u = new URL(event.request.url); if (/\/(admin|login|demo)\.html$/.test(u.pathname) || /\/version\.json$/.test(u.pathname)) return; } catch(e) {}
 
   const req = event.request;
 

@@ -717,7 +717,7 @@ textarea.input-f{resize:vertical;min-height:52px}
         <div class="section-hdr"><span>✍️</span><div><div class="section-hdr-title">Assinaturas do dia</div><div class="section-hdr-sub">Desenhe com o dedo ou mouse no quadro</div></div></div>
         <div class="form-grid" style="margin-bottom:14px">
           <div><div class="field-lbl">Nome do Resp. Técnico</div><input class="input-f" id="d-sign-rt" placeholder="Nome completo" oninput="saveDiario()"/></div>
-          <div><div class="field-lbl">Nome do Fiscal / Cliente</div><input class="input-f" id="d-sign-fiscal" placeholder="Nome completo" oninput="saveDiario()"/></div>
+          <div style="display:none"><input class="input-f" id="d-sign-fiscal" oninput="saveDiario()"/></div>
         </div>
         <div class="sign-grid" id="diario-sign-grid"></div>
       </div>
@@ -2148,10 +2148,9 @@ function renderDiarioSigns(){
           <button class="sign-btn" onclick="saveDiarioSign('fiscal')" style="background:rgba(20,206,141,.1);border-color:var(--green);color:var(--green)">💾 Salvar</button>
         </div>
       </div>`;
-  grid.innerHTML = rtHTML + fiscalHTML;
+  grid.innerHTML = rtHTML; // v96: diário só com a assinatura do responsável técnico
   setTimeout(()=>{
     if(!d.signRTImg) initSignatureCanvas("diario-rt");
-    if(!d.signFiscalImg) initSignatureCanvas("diario-fiscal");
   }, 50);
 }
 
@@ -2328,6 +2327,7 @@ function renderFotosDiario(){
 }
 function delFotoDiario(fi){
   state.diarioAtual.fotos.splice(fi,1);
+  if(Array.isArray(state.diarioAtual.fotosUrl)) state.diarioAtual.fotosUrl.splice(fi,1); // v96: link da foto acompanha a foto
   renderFotosDiario();
 }
 function openLightboxDiario(fi){
@@ -2346,8 +2346,8 @@ function salvarDiario(){
     return;
   }
   // Carimba a obra atual
-  d.obraId = state.obraAtual || null;
-  d.obraNome = (state.obras.find(o=>o.id===state.obraAtual)||{}).nome || "";
+  const _jaSalvo=state.diarios.some(x=>x.id===d.id); // v96: ao editar, o diário continua na obra em que foi lançado
+  if(!_jaSalvo||d.obraId===undefined){ d.obraId = state.obraAtual || null; d.obraNome = (state.obras.find(o=>o.id===state.obraAtual)||{}).nome || ""; }
   d.atualizadoEm = new Date().toISOString(); if(!d.autor && window.MGI_USER) d.autor = window.MGI_USER.email;
   // Verifica se já existe um registro com mesmo id (edição)
   const idx = state.diarios.findIndex(x=>x.id===d.id);
@@ -2621,7 +2621,7 @@ function _mgiDiarioLimpo(d){ if(!d||typeof d!=="object") return d; const f=windo
   (d.ocorrencias||[]).forEach(o=>{ if(o&&o.desc) o.desc=f(o.desc); });
   if(d.obs) d.obs=f(d.obs); return d; }
 function gerarHTMLPDF(registros, incluirIA, incluirFotos){
-  try{ registros=registros.map(r=>_mgiDiarioLimpo(JSON.parse(JSON.stringify(r)))); }catch(e){}
+  try{ registros=registros.map(r=>{ const c=_mgiDiarioLimpo(JSON.parse(JSON.stringify(r))); try{ _normFotos(c); }catch(e){} if(!Array.isArray(c.fotos)) c.fotos=[]; c.fotos=c.fotos.filter(f=>typeof f==="string"&&f); return c; }); }catch(e){}
   const logo = document.querySelector(".logo-img").src;
   const isoState = state.info;
   const E = v => String(v==null?"":v).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
@@ -2836,6 +2836,7 @@ function _mesclarLista(loc,rem,rmv,carimbar){
   (loc||[]).forEach(l=>{ if(!l||!l.id) return; const r=m.get(l.id);
     if(!r){ if(carimbar && !l.autor && window.MGI_USER) l.autor=window.MGI_USER.email; m.set(l.id,l); _mgiLocalNovo=true; }
     else if(_ver(l)>_ver(r)){ m.set(l.id,Object.assign({},l,{autor:l.autor||r.autor})); _mgiLocalNovo=true; }
+    else if(_ver(r)>_ver(l)){ m.set(l.id,r); } // v96: versão da nuvem mais nova: fotos vêm dos links dela
     else { m.set(l.id, l.fotos?Object.assign({},r,{fotos:l.fotos}):r); } });
   return [...m.values()].filter(x=>!rmv[x.id]);
 }
@@ -2857,7 +2858,7 @@ async function mgiEnviarFotos(){
   try{
     const st=firebase.storage(), t=window.MGI_USER.tenantId;
     const sobe=async(snap,chave,i,dado)=>{
-      const ref=st.ref(`empresas/${t}/${snap.id}/${String(chave).replace(/[^\w-]/g,"_")}_${i}.jpg`);
+      const ref=st.ref(`empresas/${t}/${snap.id}/${String(chave).replace(/[^\w-]/g,"_")}_${i}_${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}.jpg`);
       await ref.putString(dado,"data_url",{contentType:"image/jpeg",customMetadata:{autor:window.MGI_USER.email||""}});
       return await ref.getDownloadURL();
     };
@@ -2922,8 +2923,8 @@ async function enviarNuvem(){
   _syncEmAndamento = true;
   try {
     const tenantId = window.MGI_USER.tenantId;
-    const _nf = await mgiEnviarFotos();
-    if(_nf) atualizarStatusSync("⏳ "+_nf+(_nf>1?" fotos enviadas":" foto enviada")+", salvando...", "var(--yellow)");
+    // v96: texto primeiro (chega logo nos outros aparelhos); fotos sobem depois e o registro é gravado de novo
+    if(!window._mgiFotosAgendadas){ window._mgiFotosAgendadas=1; setTimeout(async()=>{ try{ const n=await mgiEnviarFotos(); if(n){ atualizarStatusSync("⏳ "+n+(n>1?" fotos enviadas":" foto enviada")+", salvando...","var(--yellow)"); clearTimeout(_syncTimer); _syncTimer=setTimeout(enviarNuvem,500); } }catch(e){} finally{ window._mgiFotosAgendadas=0; } },300); }
     const ref = window.MGI_DB.collection("dados").doc(tenantId);
     await window.MGI_DB.runTransaction(async tx=>{
       const doc = await tx.get(ref);
@@ -4352,7 +4353,6 @@ function initSignaturesForPage(module){
     initSignatureCanvas("fvs-responsavel");
   } else if(module==="diario"){
     initSignatureCanvas("diario-rt");
-    initSignatureCanvas("diario-fiscal");
   }
 }
 
@@ -5120,6 +5120,29 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
+
+<script>
+// ===== v96: atualização automática do app em todos os aparelhos =====
+(function(){
+  var V=96; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
+  function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
+  function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
+  function faixa(nv){ if(avisado||document.getElementById("mgi-atualiza")) return; avisado=true;
+    var b=document.createElement("div"); b.id="mgi-atualiza";
+    b.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;background:#0f172a;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.35);font:600 14px system-ui,sans-serif";
+    b.innerHTML='<span style="flex:1">🔄 Nova versão do MGI PRO ('+nv+') disponível.</span><button style="background:linear-gradient(90deg,#14CE8D,#107DE0);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700">Atualizar agora</button>';
+    b.querySelector("button").onclick=recarregar; document.body.appendChild(b); }
+  async function checar(auto){
+    try{ var r=await fetch("version.json?x="+Date.now(),{cache:"no-store"}); if(!r.ok) return; var j=await r.json(); var nv=+j.v||0;
+      if(nv>V){ if(auto) recarregar(); else faixa(nv); } }catch(e){}
+  }
+  document.addEventListener("visibilitychange",function(){ if(document.hidden){ oculto=Date.now(); guardar(); } else { checar(oculto&&Date.now()-oculto>20000); oculto=0; } });
+  window.addEventListener("load",function(){ rotulo(); setTimeout(function(){ checar(false); },4000); });
+  setInterval(function(){ if(!document.hidden) checar(false); },5*60*1000);
+  try{ if(navigator.serviceWorker){ navigator.serviceWorker.getRegistration().then(function(g){ if(g) g.update(); }).catch(function(){}); } }catch(e){}
+})();
+</script>
 <!-- ===== RODAPÉ MGI ===== -->
 <style>
   .mgi-footer{--mgi-verde:#14CE8D;--mgi-azul:#107DE0;box-sizing:border-box;width:100%;background:#0A0A0A;color:#C9CDD2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:0;border:none}
@@ -7115,6 +7138,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v96: atualização automática (version.json) em todos os aparelhos; diário sem assinatura do fiscal na tela; sincronização envia o texto antes das fotos; editar não muda a obra; apagar foto mantém os links certos
 // MGI PRO · v95: fotos não somem ao editar diário (diário vindo da nuvem ou rascunho guardado sem fotos)
 // MGI PRO · v94: texto do diário limpo de referências a foto ("pelas fotos", "não é possível identificar", "registros fotográficos feitos entre…") no formulário, na IA e no PDF
 // MGI PRO · v93: rodapé de todos os relatórios "Elaborado pelo app MGI PRO™" + © Massei Gestão Integrada Ltda., direitos reservados e marca
@@ -7732,7 +7756,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
       (oc.length?'<div class="ddv-s"><h4>⚠️ Ocorrências</h4>'+oc.map(function(o){ return '<div class="vw-i vw-pend"><b>'+E(o.tipo||"Ocorrência")+'</b><span class="o">'+E(o.desc||"")+'</span></div>'; }).join("")+'</div>':'')+
       (d.obs?'<div class="ddv-s"><h4>📝 Observações</h4><div class="vw-i">'+E(d.obs)+'</div></div>':'')+
       (nF?'<div class="ddv-s"><h4>📷 Fotos</h4>'+(fs.length?'<div class="ddv-f">'+fs.map(function(f,i){ return '<img src="'+f+'" alt="Foto '+(i+1)+'" onclick="mgiDDSFotoZoom(this.src)">'; }).join("")+'</div>':'<p class="pi-nada">'+nF+' foto(s) ainda sendo enviadas pelo aparelho que registrou.</p>')+'</div>':'')+
-      '<div class="ddv-s"><h4>Assinaturas</h4><div class="vw-ass"><div>'+(d.signRTImg?'<img src="'+d.signRTImg+'" alt="Assinatura">':'<i>sem assinatura</i>')+'<b>'+E(d.signRT||d.resp||"—")+'</b>Responsável técnico</div><div>'+(d.signFiscalImg?'<img src="'+d.signFiscalImg+'" alt="Assinatura">':'<i>sem assinatura</i>')+'<b>'+E(d.signFiscal||"—")+'</b>Fiscal / cliente</div></div></div>'+
+      '<div class="ddv-s"><h4>Assinaturas</h4><div class="vw-ass"><div>'+(d.signRTImg?'<img src="'+d.signRTImg+'" alt="Assinatura">':'<i>sem assinatura</i>')+'<b>'+E(d.signRT||d.resp||"—")+'</b>Responsável técnico</div></div></div>'+
       '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiVoltar()">Voltar</button>'+(fiscal()?'':'<button class="ac5-cancel" onclick="mgiRegAbrir(\'Diário\',\''+d.id+'\')">✏️ Editar</button>')+botaoWA("dia_"+d.id,txt,fs)+'<button class="ac5-save" onclick="mgiRegPDF(\'Diário\',\''+d.id+'\')">📄 PDF</button></div>');
   };
   // Histórico do Diário: tocar no card abre a visualização
