@@ -2470,6 +2470,8 @@ function editarDiario(id){
   const d = state.diarios.find(x=>x.id===id);
   if(!d) return;
   state.diarioAtual = JSON.parse(JSON.stringify(d)); // clone
+  // v95: diário vindo da nuvem traz só a contagem de fotos + links; refaz a lista para não perder as fotos ao editar
+  try{ _normFotos(state.diarioAtual); if(!Array.isArray(state.diarioAtual.fotos)) state.diarioAtual.fotos=[]; state.diarioAtual.fotos=state.diarioAtual.fotos.filter(f=>typeof f==="string"&&f); }catch(e){ state.diarioAtual.fotos=[]; }
   goTab("diario", 0);
 }
 
@@ -6891,7 +6893,10 @@ function autoPreencher(){
   else { const c=state.empresaCfg||{}; if(!d.resp&&c.responsavel) d.resp=c.responsavel; }
   if(!d.manha&&!d.tarde&&!d.noite&&!state.diarios.some(x=>x.id===d.id)){ const w=new Date(d.data+"T12:00:00").getDay(); if(w>=1&&w<=5){ d.manha=true; d.tarde=true; } }
 }
-function lerRascunho(){ try{ const r=JSON.parse(localStorage.getItem(RASC)||"null"); if(r&&r.d&&(r.obraId||null)===obraId()&&Date.now()-r.em<3*864e5&&!(state.removidos||{})["rasc_dia_"+r.d.id]) return r.d; }catch(e){} return null; }
+function lerRascunho(){ try{ const r=JSON.parse(localStorage.getItem(RASC)||"null"); if(r&&r.d&&(r.obraId||null)===obraId()&&Date.now()-r.em<3*864e5&&!(state.removidos||{})["rasc_dia_"+r.d.id]) return _fotosRasc(r.d); }catch(e){} return null; }
+// v95: rascunho guardado sem as fotos (memória cheia) recupera as fotos do diário salvo, para não sumirem ao editar
+function _fotosRasc(d){ try{ if(!Array.isArray(d.fotos)) d.fotos=[]; const s=(state.diarios||[]).find(x=>x.id===d.id); if(s){ const c=JSON.parse(JSON.stringify(s)); _normFotos(c); const sv=(Array.isArray(c.fotos)?c.fotos:[]).filter(f=>typeof f==="string"&&f);
+    if(sv.length>d.fotos.filter(f=>typeof f==="string"&&f).length){ d.fotos=sv; if(c.fotosUrl) d.fotosUrl=c.fotosUrl; } } d.fotos=d.fotos.filter(f=>typeof f==="string"&&f); }catch(e){} return d; }
 function gravarRascunho(){ try{ const d=state.diarioAtual; if(!d||ro()) return; const vazio=!(d.mo||[]).length&&!(d.eq||[]).length&&!(d.atividades||[]).length&&!(d.ocorrencias||[]).length&&!d.obs&&!d.tempo; if(vazio){ return; }
   try{ if(window.mgiRasc&&d.id&&!(state.diarios||[]).some(x=>x.id===d.id&&!d._auto)){ const cc=JSON.parse(JSON.stringify(d)); const ff=(cc.fotos||[]).filter(f=>typeof f==="string"&&f); delete cc.fotos; delete cc.fotosUrl; mgiRasc.salvar("dia",d.id,{titulo:"Diário · "+String(d.data||"").split("-").reverse().join("/"),info:(d.atividades||[]).length+" atividade(s)",dados:cc,fotos:ff}); } }catch(e){}
   const c=JSON.parse(JSON.stringify(d)); try{ localStorage.setItem(RASC,JSON.stringify({em:Date.now(),obraId:obraId(),d:c})); }catch(e1){ c.fotos=(c.fotos||[]).filter(f=>!String(f).startsWith("data:")); localStorage.setItem(RASC,JSON.stringify({em:Date.now(),obraId:obraId(),d:c})); } }catch(e){} }
@@ -7221,6 +7226,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v95: fotos não somem ao editar diário (diário vindo da nuvem ou rascunho guardado sem fotos)
 // MGI PRO · v94: texto do diário limpo de referências a foto ("pelas fotos", "não é possível identificar", "registros fotográficos feitos entre…") no formulário, na IA e no PDF
 // MGI PRO · v93: rodapé de todos os relatórios "Elaborado pelo app MGI PRO™" + © Massei Gestão Integrada Ltda., direitos reservados e marca
 // MGI PRO · v92: diário de obra em PDF com visual novo (capa, indicadores do dia, cartões de ocorrência), só a assinatura do responsável técnico, sem "Qualidade Constrói Confiança"; IA pelas fotos escreve como o engenheiro em campo
