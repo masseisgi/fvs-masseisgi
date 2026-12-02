@@ -77,7 +77,7 @@ exports.sigiVoz = onCall({ region: "southamerica-east1", secrets: [ELEVEN], memo
   const obra = (dados.obras || []).find(o => o && o.id === d.obraId);
   const nome = limpa(String(u.nome || "").split(/\s+/)[0]), en = limpa(emp.nome).replace(/[\s,]+(ltda\.?|s\.?\/?a\.?|eireli|me|epp)\.?$/i, ""), on = limpa(obra && obra.nome);
   const saud = { "bom-dia": "Bom dia", "boa-tarde": "Boa tarde", "boa-noite": "Boa noite" }[turno];
-  const texto = saud + (nome ? ", " + nome : "") + "! " + (en ? "Que bom te ver por aqui na " + en + ". " : "") + "Bora deixar " + (on ? "a obra " + on : "a obra") + " tudo conforme" + (turno === "boa-noite" ? "" : " hoje") + "?";
+  const texto = saud + (nome ? ", " + nome : "") + "! " + (en ? "Que bom te ver por aqui " + (/^(cons[oó]rcio|grupo|instituto|servi[cç]o|departamento|sindicato|banco|escrit[oó]rio|condom[ií]nio|munic[ií]pio|governo|sistema|centro|hospital|col[eé]gio)\b/i.test(en) ? "no " : "na ") + en + ". " : "") + "Bora deixar " + (on ? "a obra " + on : "a obra") + " tudo conforme" + (turno === "boa-noite" ? "" : " hoje") + "?";
   const hash = crypto.createHash("sha1").update(texto).digest("hex").slice(0, 24);
   const arq = admin.storage().bucket().file("sigi-voz/" + t + "/" + hash + ".mp3");
   const [existe] = await arq.exists();
