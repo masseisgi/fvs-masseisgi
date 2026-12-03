@@ -2962,7 +2962,8 @@ async function enviarNuvem(){
     const ref = window.MGI_DB.collection("dados").doc(tenantId);
     await window.MGI_DB.runTransaction(async tx=>{
       const doc = await tx.get(ref);
-      mgiMesclarEstado(doc.exists ? doc.data() : {});
+      const _dAnt = doc.exists ? doc.data() : {}; window._mgiTinhaListas = MGI_REG_LISTAS.some(k=>Array.isArray(_dAnt[k]));
+      mgiMesclarEstado(_mgiRemComLocal(_dAnt));
       // Campos sem valor (undefined) fazem o banco recusar a gravação inteira: limpa antes de enviar
       const _limpo = v => JSON.parse(JSON.stringify(v, (k,x) => (x===undefined || (typeof x==="number" && !isFinite(x))) ? null : x));
       const _carga = _limpo({
@@ -2981,10 +2982,13 @@ async function enviarNuvem(){
         historico: (state.historico||[]).slice(0,600)
       });
       try{ const _tam=JSON.stringify(_carga).length; window._mgiTamNuvem=_tam; if(_tam>900000) setTimeout(()=>atualizarStatusSync("⚠️ Banco da empresa quase cheio ("+Math.round(_tam/1024)+" KB de 1 MB). Avise o suporte MGI.","var(--orange)"),2500); }catch(e){}
+      if(!MGI_REG_LEGADO && window._mgiRegOk){ MGI_REG_LISTAS.forEach(k=>{ if(window._mgiTinhaListas) _carga[k]=firebase.firestore.FieldValue.delete(); else delete _carga[k]; }); }
       _carga.atualizadoEm = firebase.firestore.FieldValue.serverTimestamp();
       _carga.atualizadoPor = window.MGI_USER.email || "";
       tx.set(ref, _carga, { merge: true });
     });
+    // registros: um documento por diário, FVS, auditoria, DDS, liberação e material
+    try{ await mgiEnviarRegistros(); window._mgiRegOk=true; }catch(e){ window._mgiRegOk=false; console.log("Registros: envio pendente",e); window._mgiErroEnvio={em:Date.now(),msg:"registros: "+String(e&&(e.code||e.message)||e)}; throw e; }
     mgiSalvarLocal();
     try{ if(typeof aplicarFichasCustom==="function") aplicarFichasCustom(); }catch(e){}
     try{ if(state.currentModule==="inicio" && typeof renderInicio==="function") renderInicio(); }catch(e){}
@@ -2996,6 +3000,49 @@ async function enviarNuvem(){
   } finally {
     _syncEmAndamento = false;
   }
+}
+// ===== v100: registros na nuvem, um documento por registro (dados/{empresa}/registros/{lista}__{id}) =====
+// Acaba com o limite de 1 MB do registro único da empresa. O documento principal guarda obras, ações, critérios, configurações.
+const MGI_REG_LISTAS=["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais"];
+const MGI_REG_LEGADO=true; // true = também grava as listas no documento principal (compatibilidade durante a migração)
+function _regCol(){ return window.MGI_DB.collection("dados").doc(window.MGI_USER.tenantId).collection("registros"); }
+function _regDocId(k,id){ return k+"__"+String(id).replace(/[\/#\[\]\.]/g,"_").slice(0,400); }
+function _regLimpo(v){ return JSON.parse(JSON.stringify(v,(k,x)=>(x===undefined||(typeof x==="number"&&!isFinite(x)))?null:x)); }
+function _regChave(n){ return "mgi_reg_"+n+"_"+((window.MGI_USER&&window.MGI_USER.tenantId)||""); }
+function _regEnv(){ try{ return JSON.parse(localStorage.getItem(_regChave("env"))||"{}"); }catch(e){ return {}; } }
+function _regEnvSalvar(e){ try{ localStorage.setItem(_regChave("env"),JSON.stringify(e)); }catch(x){} }
+function _regHash(r){ return _mgiHash(JSON.stringify(_regLimpo(semFotos(r)))); }
+// Completa o documento principal com as listas locais quando elas não estão mais lá (evita "achar" que tudo é novo)
+function _mgiRemComLocal(d){ d=Object.assign({},d||{}); MGI_REG_LISTAS.forEach(k=>{ if(!Array.isArray(d[k])) d[k]=(state[k]||[]).slice(); }); return d; }
+let _regLendo=null;
+async function mgiLerRegistros(completo){
+  if(typeof firebase==="undefined"||!window.MGI_DB||!window.MGI_USER) return 0;
+  if(_regLendo) return _regLendo;
+  _regLendo=(async()=>{ let n=0;
+    const cur=completo?0:(+localStorage.getItem(_regChave("cur"))||0); let q=_regCol(); if(cur) q=q.where("em",">",firebase.firestore.Timestamp.fromMillis(cur));
+    const snap=await q.get(); let max=cur; const env=_regEnv(), rmv=state.removidos||{};
+    snap.forEach(doc=>{ const x=doc.data(); if(!x||!x.lista||!x.d||!x.d.id||MGI_REG_LISTAS.indexOf(x.lista)<0) return; const ms=x.em&&x.em.toMillis?x.em.toMillis():0; if(ms>max) max=ms;
+      if(rmv[x.d.id]) return; const L=state[x.lista]=Array.isArray(state[x.lista])?state[x.lista]:[]; const i=L.findIndex(y=>y&&y.id===x.d.id); const r=x.d; try{ _normFotos(r); }catch(e){}
+      if(i<0){ L.push(r); n++; } else if(_ver(r)>_ver(L[i])){ L[i]=r; n++; } else return;
+      try{ env[doc.id]=_regHash(r); }catch(e){} });
+    if(n){ try{ window.mgiRebaseCarimbo&&mgiRebaseCarimbo(); }catch(e){} _regEnvSalvar(env); ["diarios","fvsSalvas","auditoriasSalvas","liberacoes"].forEach(k=>{ try{ state[k]=_ordenar(state[k]||[]); }catch(e){} }); try{ mgiSalvarLocal(); }catch(e){} }
+    if(max>cur) try{ localStorage.setItem(_regChave("cur"),String(Math.max(0,max-3000))); }catch(e){}
+    return n; })();
+  try{ return await _regLendo; } finally{ _regLendo=null; }
+}
+async function mgiEnviarRegistros(){
+  if(typeof firebase==="undefined"||!window.MGI_DB||!window.MGI_USER) return 0;
+  try{ await mgiLerRegistros(false); }catch(e){}
+  const col=_regCol(), env=_regEnv(), rmv=state.removidos||{}, por=window.MGI_USER.email||"", ops=[];
+  MGI_REG_LISTAS.forEach(k=>(state[k]||[]).forEach(r=>{ if(!r||!r.id) return; const did=_regDocId(k,r.id);
+    if(rmv[r.id]){ if(env[did]) ops.push({did,del:true}); return; }
+    const d=_regLimpo(semFotos(r)), h=_mgiHash(JSON.stringify(d)); if(env[did]===h) return;
+    ops.push({did,h,dado:{lista:k,id:String(r.id),d,v:_ver(r),por,em:firebase.firestore.FieldValue.serverTimestamp()}}); }));
+  Object.keys(env).forEach(did=>{ const id=did.split("__").slice(1).join("__"); if(rmv[id]&&!ops.some(o=>o.did===did)) ops.push({did,del:true}); });
+  for(let i=0;i<ops.length;i+=300){ const b=window.MGI_DB.batch(); const parte=ops.slice(i,i+300);
+    parte.forEach(o=>{ if(o.del) b.delete(col.doc(o.did)); else b.set(col.doc(o.did),o.dado); }); await b.commit();
+    parte.forEach(o=>{ if(o.del) delete env[o.did]; else env[o.did]=o.h; }); _regEnvSalvar(env); }
+  return ops.length;
 }
 // Atualiza com o que a equipe lançou: ao voltar para o app e a cada minuto
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && !_syncEmAndamento && typeof carregarNuvem==="function") carregarNuvem(); });
@@ -3015,7 +3062,11 @@ async function carregarNuvem(){
     const d = doc.data();
     // A nuvem é a fonte da verdade para dados estruturados.
     // Mas preserva as FOTOS locais (que não vão pra nuvem na Fase 1).
-    const _temLocalNovo = mgiMesclarEstado(d);
+    const _temLocalNovo0 = mgiMesclarEstado(_mgiRemComLocal(d));
+    let _nReg=0; try{ _nReg=await mgiLerRegistros(false); }catch(e){ console.log("Registros: leitura pendente",e); }
+    // migração: registros locais que ainda não estão na coleção nova sobem na próxima sincronização
+    const _env=_regEnv(); const _faltam=MGI_REG_LISTAS.some(k=>(state[k]||[]).some(r=>r&&r.id&&!(state.removidos||{})[r.id]&&!_env[_regDocId(k,r.id)]));
+    const _temLocalNovo = _temLocalNovo0 || _faltam;
     if(typeof aplicarFichasCustom==="function") aplicarFichasCustom();
     if(_temLocalNovo) syncNuvem();
     // Atualiza localStorage e telas
@@ -5159,7 +5210,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=99; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=100; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -7179,6 +7230,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v100: registros na nuvem um por documento (dados/{empresa}/registros): fim do limite de 1 MB; leitura incremental; migração automática
 // MGI PRO · v99: assinaturas vão para o armazenamento de arquivos (no banco só o link); tela de sincronização com fotos/assinaturas pendentes e espaço usado; selo "IA · confira"; fotos ~45% mais leves; conferência antes de assinar o diário; histórico do que mudou em cada diário
 // MGI PRO · v98: varredura: links das fotos certos ao editar FVS/auditoria; assinaturas gravadas menores; aviso de banco quase cheio; IA por voz não cria ocorrência/equipe que não foi dita; atualização automática só após 5 min fora do app
 // MGI PRO · v97: IA pelas fotos gera só atividades (sem ocorrências, efetivo ou equipamentos), sem repetir serviço, e refaz as que ela mesma criou
@@ -7515,6 +7567,9 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
     m.innerHTML='<div class="fm-box" id="sd-box"><h3>🔄 Sincronização</h3><p style="color:var(--muted);font-size:.85rem">Consultando a nuvem…</p></div>';
     var nuvem=null, erroLer="";
     try{ var d=await window.MGI_DB.collection("dados").doc(window.MGI_USER.tenantId).get(); nuvem=d.exists?d.data():{}; }catch(e){ erroLer=(e.code||"")+" "+(e.message||e); }
+    var tamPrinc=nuvem?JSON.stringify(nuvem).length:0, nReg=0;
+    try{ if(nuvem&&typeof _regCol==="function"){ var rs=await _regCol().get(); var porL={}; rs.forEach(function(x){ var r=x.data(); if(r&&r.lista&&r.d){ nReg++; (porL[r.lista]=porL[r.lista]||{})[r.d.id]=r.d; } });
+      MGI_REG_LISTAS.forEach(function(k){ var m={}; (Array.isArray(nuvem[k])?nuvem[k]:[]).forEach(function(r){ if(r&&r.id) m[r.id]=r; }); Object.assign(m,porL[k]||{}); nuvem[k]=Object.keys(m).map(function(i){ return m[i]; }); }); } }catch(e){ erroLer=erroLer||("registros: "+(e.code||e.message||e)); }
     var ult=nuvem&&nuvem.atualizadoEm&&nuvem.atualizadoEm.toDate?nuvem.atualizadoEm.toDate().toLocaleString("pt-BR"):"—";
     var linhas=LISTAS.map(function(l){ var a=vivos(state[l[0]]).length, n=nuvem?vivos(nuvem[l[0]]).length:"?"; var dif=nuvem&&a!==n; return '<tr><td>'+l[1]+'</td><td>'+a+'</td><td>'+n+'</td><td>'+(dif?'<span class="sd-dif">diferente</span>':'✓')+'</td></tr>'; }).join("");
     var ob=(state.obras||[]).find(function(o){ return o.id===state.obraAtual; });
@@ -7522,9 +7577,9 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
     m.innerHTML='<div class="fm-box" id="sd-box"><h3>🔄 Sincronização</h3>'+
       '<div style="font-size:.84rem;line-height:1.6;color:var(--text)"><b>Usuário:</b> '+(window.MGI_USER?window.MGI_USER.email+" ("+window.MGI_USER.role+")":"não conectado")+'<br><b>Empresa:</b> '+((window.MGI_EMPRESA||{}).nome||"—")+'<br><b>Obra selecionada:</b> '+(ob?ob.nome:"nenhuma")+'<br><b>Internet:</b> '+(navigator.onLine?"conectado":"sem conexão")+'<br><b>Último envio confirmado neste aparelho:</b> '+(ultimoOk?new Date(ultimoOk).toLocaleTimeString("pt-BR"):"nesta sessão, nenhum")+'<br><b>Última gravação na nuvem:</b> '+ult+' '+(nuvem&&nuvem.atualizadoPor?"por "+nuvem.atualizadoPor:"")+
       (function(){ try{ var fp=window.mgiFotosPendentes?mgiFotosPendentes():0, mp=_mgiImgMapa(), ap=0; ["fvsSalvas","auditoriasSalvas","diarios","liberacoes","dds","materiais"].forEach(function(k){ (state[k]||[]).forEach(function(r){ (function v(o){ if(!o||typeof o!=="object") return; Object.keys(o).forEach(function(kk){ if(kk==="fotos"||kk==="fotosUrl") return; var x=o[kk]; if(typeof x==="string"&&x.length>1500&&x.indexOf("data:image")===0&&!mp[_mgiHash(x)]) ap++; else if(x&&typeof x==="object") v(x); }); })(r); }); });
-        var tam=nuvem?JSON.stringify(nuvem).length:(window._mgiTamNuvem||0), pc=Math.min(100,Math.round(tam/10485.76)), cor=pc>85?"#ef4444":pc>65?"#f59e0b":"#14CE8D";
+        var tam=tamPrinc||(window._mgiTamNuvem||0), pc=Math.min(100,Math.round(tam/10485.76)), cor=pc>85?"#ef4444":pc>65?"#f59e0b":"#14CE8D";
         return '<br><b>Versão do app:</b> '+(window.MGI_APP_V||"—")+'<br><b>Fotos aguardando envio:</b> '+(fp||"nenhuma")+'<br><b>Assinaturas aguardando envio:</b> '+(ap||"nenhuma")+
-          '<br><b>Espaço usado no banco da empresa:</b> '+Math.round(tam/1024)+' KB de 1.024 KB ('+pc+'%)<div style="height:8px;border-radius:6px;background:rgba(148,163,184,.25);margin:4px 0 2px"><div style="height:8px;border-radius:6px;width:'+pc+'%;background:'+cor+'"></div></div>'+
+          '<br><b>Espaço usado no registro principal da empresa:</b> '+Math.round(tam/1024)+' KB de 1.024 KB ('+pc+'%)<br><b>Registros guardados separados na nuvem:</b> '+nReg+'<div style="height:8px;border-radius:6px;background:rgba(148,163,184,.25);margin:4px 0 2px"><div style="height:8px;border-radius:6px;width:'+pc+'%;background:'+cor+'"></div></div>'+
           (window._mgiErroEnvio?'<br><b style="color:#ef4444">Último erro no envio de arquivos:</b> '+String(window._mgiErroEnvio.msg).replace(/</g,"&lt;")+' ('+new Date(window._mgiErroEnvio.em).toLocaleTimeString("pt-BR")+')':''); }catch(e){ return ''; } })()+
       (pendente?'<br><b style="color:#f59e0b">Há alterações pendentes de envio.</b>':'')+
       (ultimoErro||erroLer?'<br><b style="color:#ef4444">Erro:</b> '+(ultimoErro||erroLer):'')+'</div>'+
@@ -8174,7 +8229,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   if(typeof mgiSalvarLocal==="function"){ var _sl=mgiSalvarLocal; window.mgiSalvarLocal=mgiSalvarLocal=function(){ try{ carimbar(); }catch(e){} return _sl.apply(this,arguments); }; }
   if(typeof syncNuvem==="function"){ var _sn=syncNuvem; window.syncNuvem=syncNuvem=function(){ try{ carimbar(); }catch(e){} return _sn.apply(this,arguments); }; }
   if(typeof mgiMesclarEstado==="function"){ var _me=mgiMesclarEstado; window.mgiMesclarEstado=mgiMesclarEstado=function(){ var r=_me.apply(this,arguments); try{ rebase(); }catch(e){} return r; }; }
-  setTimeout(rebase,800);
+  setTimeout(rebase,800); window.mgiRebaseCarimbo=rebase;
 
   // Bloco "quem fez / quem alterou"
   function criador(t,x){ if(x._cri) return x._cri; var p=x.autor||x.recebidoPor||x.criadoPor||(t==="fvs"&&x.info&&x.info.resp)||(t==="aud"&&x.info&&x.info.auditor)||(t==="dds"&&x.ministrante)||"";
