@@ -5124,7 +5124,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=96; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=97; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -6594,8 +6594,9 @@ function aplicar(j,origem){
     if(i>=0){ if(v.qtd) d.mo[i].qtd=v.qtd; if(v.horas) d.mo[i].horas=v.horas; } else { d.mo.push(v); } n.mo++; });
   (j.eq||[]).forEach(e=>{ if(!e||!e.nome) return; const i=d.eq.findIndex(x=>norm(x.nome)===norm(e.nome)); const v={nome:e.nome,ht:e.ht||"",hp:e.hp||""};
     if(i>=0){ if(v.ht) d.eq[i].ht=v.ht; if(v.hp) d.eq[i].hp=v.hp; } else d.eq.push(v); n.eq++; });
-  (j.atividades||[]).forEach(a=>{ if(!a||!a.desc) return; if(d.atividades.some(x=>norm(x.desc)===norm(a.desc)&&norm(x.local)===norm(a.local))) return; const vazia=d.atividades.findIndex(x=>!x.desc&&!x.local&&!x.quant);
-    const v={desc:a.desc,local:a.local||"",quant:a.quant||""}; if(vazia>=0) d.atividades[vazia]=v; else d.atividades.push(v); n.at++; });
+  const _tk=t=>new Set(norm(t).split(/[^a-z0-9]+/).filter(w=>w.length>3)); const _par=(a,b)=>{ const A=_tk(a),B=_tk(b); if(!A.size||!B.size) return false; let c=0; A.forEach(w=>{ if(B.has(w)) c++; }); return c/Math.min(A.size,B.size)>=0.7; };
+  (j.atividades||[]).forEach(a=>{ if(!a||!a.desc) return; if(d.atividades.some(x=>(norm(x.desc)===norm(a.desc)&&norm(x.local)===norm(a.local))||(x.desc&&_par(x.desc,a.desc)))) return; const vazia=d.atividades.findIndex(x=>!x.desc&&!x.local&&!x.quant);
+    const v={desc:a.desc,local:a.local||"",quant:a.quant||""}; if(a.ia) v.ia=a.ia; if(vazia>=0) d.atividades[vazia]=v; else d.atividades.push(v); n.at++; });
   (j.ocorrencias||[]).forEach(o=>{ if(!o||!o.desc) return; if(d.ocorrencias.some(x=>norm(x.desc)===norm(o.desc))) return; d.ocorrencias.push({tipo:o.tipo||"Registro",desc:o.desc}); n.oc++; });
   if(j.obs&&String(j.obs).trim()){ d.obs=d.obs&&!d.obs.includes(j.obs)?(d.obs.trim()+"\n"+j.obs.trim()):j.obs.trim(); }
   renderDiarioForm();
@@ -6732,13 +6733,16 @@ async function paraBase64(src){
   return c.toDataURL("image/jpeg",.78).split(",")[1];
 }
 window.mgiDfFotos=async function(btn){
-  if(ro()) return; const fotos=(D().fotos||[]).slice(-4);
+  if(ro()) return; const fotos=(D().fotos||[]).slice(-6);
   if(!fotos.length){ alert("Adicione as fotos do dia primeiro (card Registro fotográfico, mais abaixo). Depois toque aqui que a IA descreve as atividades."); try{ document.getElementById("d-fotos-grid").scrollIntoView({behavior:"smooth",block:"center"}); }catch(e){} return; }
   if(btn){ btn.disabled=true; btn.querySelector("b").textContent="Analisando..."; }
   try{ const imgs=[]; for(const f of fotos){ try{ imgs.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await paraBase64(f)}}); }catch(e){} }
     if(!imgs.length) throw new Error("Não consegui ler as fotos. Tente tirar de novo pelo app.");
-    guardar(); const r=await callAnthropicAPI([{role:"user",content:[...imgs,{type:"text",text:`DIARIO_FACIL_FOTOS. Fotos de um dia de obra de saneamento/construção civil.\n${contexto()}\nEscreva como o engenheiro responsável que esteve na frente de serviço e registra no diário o que constatou em campo: linguagem técnica de diário de obra, impessoal (ex.: "Executada escavação…", "Constatada água acumulada no fundo da cava…"). Registre as atividades executadas, os equipamentos em uso e as ocorrências de segurança, meio ambiente ou qualidade (ex.: vala sem escoramento, falta de sinalização, trabalhador sem EPI, material exposto, água acumulada). NUNCA mencione foto, imagem ou registro fotográfico, e nunca escreva que algo "não pode ser identificado", "não é possível ver" ou "não foi possível confirmar": registre só o que foi constatado e simplesmente omita o que não puder afirmar. Não invente causas, quantidades nem locais.\n${ESQUEMA}`}]}],1200);
-    aplicar(semFoto(lerJSON(r)),"IA analisou "+imgs.length+" foto(s)");
+    guardar(); const r=await callAnthropicAPI([{role:"user",content:[...imgs,{type:"text",text:`DIARIO_FACIL_FOTOS. Fotos de um dia de obra de saneamento/construção civil.\n${contexto()}\nEscreva como o engenheiro responsável que esteve na frente de serviço e registra no diário as ATIVIDADES EXECUTADAS no dia: linguagem técnica de diário de obra, impessoal (ex.: "Escavação manual de cava para localização da adutora existente", "Isolamento e sinalização da área com cones e tela"). Registre SOMENTE atividades executadas: um item por serviço, sem repetir o mesmo serviço com outras palavras, mesmo que apareça em mais de uma foto. NÃO registre ocorrências, observações, condições do local, equipe, efetivo, quantidade de pessoas nem equipamentos. NUNCA mencione foto, imagem ou registro fotográfico, nem escreva que algo "não pode ser identificado" ou "não foi possível confirmar". Local: só se estiver escrito nas fotos (endereço/carimbo) ou nos trechos cadastrados; senão deixe vazio. Quantidade: vazia, a menos que esteja escrita. Não invente nada.
+Responda SOMENTE com um JSON válido, sem comentários, neste formato: {"atividades":[{"desc":"","local":"","quant":""}]}`}]}],1200);
+    // v97: a IA pelas fotos só gera ATIVIDADES (nada de ocorrência, efetivo ou equipamento) e refaz as que ela mesma criou antes
+    const j0=semFoto(lerJSON(r)); const dd=D(); dd.atividades=(dd.atividades||[]).filter(x=>x.ia!=="fotos"); if(!dd.atividades.length) dd.atividades.push({desc:"",local:"",quant:""});
+    aplicar({atividades:(j0.atividades||[]).map(a=>Object.assign({},a,{ia:"fotos"}))},"IA analisou "+imgs.length+" foto(s)");
   }catch(e){ alert(e.message||"Não foi possível analisar as fotos agora."); }
   finally{ if(btn){ btn.disabled=false; btn.querySelector("b").textContent="IA pelas fotos"; } }
 };
@@ -7138,6 +7142,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v97: IA pelas fotos gera só atividades (sem ocorrências, efetivo ou equipamentos), sem repetir serviço, e refaz as que ela mesma criou
 // MGI PRO · v96: atualização automática (version.json) em todos os aparelhos; diário sem assinatura do fiscal na tela; sincronização envia o texto antes das fotos; editar não muda a obra; apagar foto mantém os links certos
 // MGI PRO · v95: fotos não somem ao editar diário (diário vindo da nuvem ou rascunho guardado sem fotos)
 // MGI PRO · v94: texto do diário limpo de referências a foto ("pelas fotos", "não é possível identificar", "registros fotográficos feitos entre…") no formulário, na IA e no PDF
