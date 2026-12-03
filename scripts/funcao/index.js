@@ -5,6 +5,16 @@ const admin = require("firebase-admin");
 const AL = require("./alertas-core.cjs");
 admin.initializeApp();
 
+// v100: cada registro da obra é um documento em dados/{empresa}/registros; junta com as listas antigas do documento principal
+function _verR(x) { let v = 0; ["atualizadoEm", "savedAt", "criadoEm", "em"].forEach(k => { const t = x && x[k]; const n = typeof t === "string" ? Date.parse(t) || 0 : (t && t.toMillis ? t.toMillis() : (+t || 0)); if (n > v) v = n; }); return v; }
+async function juntarRegistros(ref, D) {
+  try {
+    const rs = await ref.collection("registros").get();
+    rs.forEach(x => { const r = x.data(); if (!r || !r.lista || !r.d || !r.d.id) return; const L = D[r.lista] = Array.isArray(D[r.lista]) ? D[r.lista] : [];
+      const i = L.findIndex(y => y && y.id === r.d.id); if (i < 0) L.push(r.d); else if (_verR(r.d) >= _verR(L[i])) L[i] = r.d; });
+  } catch (e) { logger.warn("registros", ref.id, e.message); }
+  return D;
+}
 async function enviar() {
   const db = admin.firestore();
   const agora = Date.now();
@@ -18,6 +28,7 @@ async function enviar() {
     const pessoas = notif.filter(x => x.tipo === "pessoa");
     const aparelhos = notif.filter(x => x.tipo === "aparelho" && x.push && x.token);
     if (!aparelhos.length) continue;
+    await juntarRegistros(doc.ref, D); // v100: diários, FVS, auditorias, DDS, liberações e materiais ficam em dados/{empresa}/registros
     const refEnv = db.collection("notifEnvio").doc(doc.id);
     const env = (await refEnv.get()).data() || {};
     const enviados = env.enviados || {};

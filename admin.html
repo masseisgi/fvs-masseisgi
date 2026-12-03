@@ -137,7 +137,9 @@ async function carregar(manual){
     const [se,su,sd,sn]=await Promise.all([db.collection("empresas").get(),db.collection("usuarios").get().catch(()=>null),db.collection("dados").get().catch(()=>null),db.collection("notificacoes_admin").get().catch(()=>null)]);
     E=[]; se.forEach(d=>E.push({id:d.id,...d.data()}));
     USERS={}; if(su) su.forEach(d=>{ const x=d.data(); (USERS[x.tenantId]=USERS[x.tenantId]||[]).push({id:d.id,...x}); });
-    DADOS={}; if(sd) sd.forEach(d=>{ DADOS[d.id]=resumoDados(d.data()); });
+    DADOS={}; if(sd){ const arr=[]; sd.forEach(d=>arr.push(d)); await Promise.all(arr.map(async d=>{ const x=d.data()||{}; // v100: registros separados em dados/{empresa}/registros
+      try{ const rs=await d.ref.collection("registros").get(); rs.forEach(r=>{ const y=r.data(); if(y&&y.lista&&y.d&&y.d.id){ const L=x[y.lista]=Array.isArray(x[y.lista])?x[y.lista]:[]; const i=L.findIndex(z=>z&&z.id===y.d.id); if(i<0) L.push(y.d); else L[i]=y.d; } }); }catch(e){}
+      DADOS[d.id]=resumoDados(x); })); }
     NOTIF=[]; if(sn) sn.forEach(d=>NOTIF.push({id:d.id,...d.data()})); NOTIF.sort((a,b)=>(dt(b.criadoEm)||0)-(dt(a.criadoEm)||0));
     render(); if(manual) toast("Atualizado");
   }catch(e){ toast("Erro ao carregar: "+e.message,1); }
@@ -291,7 +293,8 @@ async function salvarCota(){ const q=iaUso(ATUAL), c=parseInt(document.getElemen
   await gravar(ATUAL.id,up,"Cota de IA atualizada"); }
 async function zerarDados(id){ const e=E.find(x=>x.id===id); const u=DADOS[id]||{};
   if(!confirm(`Zerar TODOS os dados de ${e.nome||"esta empresa"}? Apaga obras (${u.obras||0}), FVS (${u.fvs||0}), diários (${u.diar||0}), auditorias, liberações, materiais, DDS e configurações. A empresa, o plano e a equipe continuam. Não dá para desfazer.`)) return;
-  try{ await db.collection("dados").doc(id).delete(); await db.collection("empresas").doc(id).update({resetLocalEm:Date.now()}); DADOS[id]={med:[],obras:0,fvs:0,diar:0}; toast("🧹 Dados zerados. Peça para a equipe sair e entrar de novo no app."); fechar(); render(); }catch(err){ alert("Não foi possível zerar: "+err.message); } }
+  try{ const _rs=await db.collection("dados").doc(id).collection("registros").get(); const _ds=[]; _rs.forEach(x=>_ds.push(x.ref)); for(let i=0;i<_ds.length;i+=400){ const bt=db.batch(); _ds.slice(i,i+400).forEach(r=>bt.delete(r)); await bt.commit(); }
+    await db.collection("dados").doc(id).delete(); await db.collection("empresas").doc(id).update({resetLocalEm:Date.now()}); DADOS[id]={med:[],obras:0,fvs:0,diar:0}; toast("🧹 Dados zerados. Peça para a equipe sair e entrar de novo no app."); fechar(); render(); }catch(err){ alert("Não foi possível zerar: "+err.message); } }
 async function desativar(id){ const e=E.find(x=>x.id===id); if(!confirm(`Desativar ${e.nome||"esta empresa"}? A equipe perde o acesso ao app (os dados são mantidos).`)) return; await gravar(id,{ativo:false,plano:"trial"},`${e.nome||"Empresa"} desativada`); }
 async function reativar(id){ const e=E.find(x=>x.id===id); await gravar(id,{ativo:true},`${e.nome||"Empresa"} reativada`); }
 async function gravar(id,up,msg){ try{ await db.collection("empresas").doc(id).update({...up,adminAtualizadoEm:firebase.firestore.FieldValue.serverTimestamp()}); const e=E.find(x=>x.id===id); Object.assign(e,up); fechar(); render(); toast("✅ "+msg); }catch(err){ toast("Erro: "+err.message,1); } }
