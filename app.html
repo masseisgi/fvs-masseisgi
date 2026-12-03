@@ -2159,6 +2159,8 @@ function clearDiarioCanvas(which){
   if(canvas && canvas._clearRef) canvas._clearRef();
 }
 
+// v98: assinatura gravada pequena (o banco da empresa tem limite de tamanho; assinaturas grandes travavam a sincronização)
+function _mgiAssinPequena(cv){ try{ const k=Math.min(1,360/cv.width,150/cv.height); const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(cv.width*k)); c.height=Math.max(1,Math.round(cv.height*k)); const g=c.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(cv,0,0,c.width,c.height); const o=c.toDataURL("image/png"); const a=cv.toDataURL("image/png"); return o.length<a.length?o:a; }catch(e){ return cv.toDataURL("image/png"); } }
 function saveDiarioSign(which){
   const canvas = document.getElementById("canvas-diario-"+which);
   if(!canvas){ alert("Canvas não encontrado."); return; }
@@ -2166,7 +2168,7 @@ function saveDiarioSign(which){
     alert("Desenhe a assinatura primeiro!");
     return;
   }
-  const dataURL = canvas.toDataURL("image/png");
+  const dataURL = _mgiAssinPequena(canvas);
   if(which==="rt") state.diarioAtual.signRTImg = dataURL;
   else state.diarioAtual.signFiscalImg = dataURL;
   renderDiarioSigns();
@@ -2946,6 +2948,7 @@ async function enviarNuvem(){
         trechos: state.trechos || [], materiais: (state.materiais || []).map(semFotos), dds: (state.dds || []).map(semFotos), locais: state.locais || [], equipe: (state.equipe || []), notif: (state.notif || []), rascunhos: (state.rascunhos || []).filter(x=>x&&Date.now()-new Date(x.atualizadoEm).getTime()<7*864e5).map(semFotos),
         historico: (state.historico||[]).slice(0,600)
       });
+      try{ const _tam=JSON.stringify(_carga).length; window._mgiTamNuvem=_tam; if(_tam>900000) setTimeout(()=>atualizarStatusSync("⚠️ Banco da empresa quase cheio ("+Math.round(_tam/1024)+" KB de 1 MB). Avise o suporte MGI.","var(--orange)"),2500); }catch(e){}
       _carga.atualizadoEm = firebase.firestore.FieldValue.serverTimestamp();
       _carga.atualizadoPor = window.MGI_USER.email || "";
       tx.set(ref, _carga, { merge: true });
@@ -4338,7 +4341,7 @@ function saveSignature(containerId, signKey){
     alert("Desenhe sua assinatura primeiro!");
     return;
   }
-  state.signatures[signKey] = canvas.toDataURL("image/png");
+  state.signatures[signKey] = _mgiAssinPequena(canvas);
   if(containerId.startsWith("iso")) { renderRelatorioISO(); setTimeout(()=>initSignaturesForPage("iso"), 80); }
   else if(containerId.startsWith("fvs")) { renderRelatorioFVS(); setTimeout(()=>initSignaturesForPage("fvs"), 80); }
   else if(containerId.startsWith("diario")) { renderDiarioForm(); setTimeout(()=>initSignaturesForPage("diario"), 80); }
@@ -5124,7 +5127,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=97; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=98; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -5137,7 +5140,7 @@ if ('serviceWorker' in navigator) {
     try{ var r=await fetch("version.json?x="+Date.now(),{cache:"no-store"}); if(!r.ok) return; var j=await r.json(); var nv=+j.v||0;
       if(nv>V){ if(auto) recarregar(); else faixa(nv); } }catch(e){}
   }
-  document.addEventListener("visibilitychange",function(){ if(document.hidden){ oculto=Date.now(); guardar(); } else { checar(oculto&&Date.now()-oculto>20000); oculto=0; } });
+  document.addEventListener("visibilitychange",function(){ if(document.hidden){ oculto=Date.now(); guardar(); } else { checar(oculto&&Date.now()-oculto>300000); oculto=0; } });
   window.addEventListener("load",function(){ rotulo(); setTimeout(function(){ checar(false); },4000); });
   setInterval(function(){ if(!document.hidden) checar(false); },5*60*1000);
   try{ if(navigator.serviceWorker){ navigator.serviceWorker.getRegistration().then(function(g){ if(g) g.update(); }).catch(function(){}); } }catch(e){}
@@ -5943,7 +5946,7 @@ window.mgiPadAssinatura=function(titulo,cb){
   const pt=e=>{ const r=cv.getBoundingClientRect(), t=e.touches?e.touches[0]:e; return [(t.clientX-r.left)*cv.width/r.width,(t.clientY-r.top)*cv.height/r.height]; };
   const ini=e=>{ d=true; tem=true; const [x,y]=pt(e); g.beginPath(); g.moveTo(x,y); e.preventDefault(); }, mov=e=>{ if(!d) return; const [x,y]=pt(e); g.lineTo(x,y); g.stroke(); e.preventDefault(); }, fim=()=>{ d=false; };
   cv.addEventListener("mousedown",ini); cv.addEventListener("mousemove",mov); window.addEventListener("mouseup",fim); cv.addEventListener("touchstart",ini,{passive:false}); cv.addEventListener("touchmove",mov,{passive:false}); cv.addEventListener("touchend",fim);
-  ov.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const a=b.dataset.a; if(a==="l"){ g.clearRect(0,0,cv.width,cv.height); tem=false; } else if(a==="c") ov.remove(); else { if(!tem){ alert("Desenhe a assinatura."); return; } const img=cv.toDataURL("image/png"); ov.remove(); cb(img); } });
+  ov.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const a=b.dataset.a; if(a==="l"){ g.clearRect(0,0,cv.width,cv.height); tem=false; } else if(a==="c") ov.remove(); else { if(!tem){ alert("Desenhe a assinatura."); return; } const img=_mgiAssinPequena(cv); ov.remove(); cb(img); } });
 };
 
 // ───────────────────────── QR Code por frente ─────────────────────────
@@ -6620,7 +6623,7 @@ const ESQUEMA=`Responda SOMENTE com um JSON válido, sem comentários, neste for
 Regras: use apenas o que foi informado, não invente quantidades, nomes ou horários; campos não citados ficam vazios ou listas vazias.
 Escreva as atividades em linguagem técnica de diário de obra (substantivo + serviço + material/diâmetro), uma por serviço e local.
 Funções no singular com inicial maiúscula (Pedreiro, Servente, Encarregado, Operador de retroescavadeira). Se a pessoa disser "mesma equipe de ontem", copie a equipe do último diário do contexto.
-Visitas, interferências, falta de material, acidentes, recebimentos e problemas vão para ocorrências. Em "obs" coloque só o que não couber nos outros campos.`;
+Visitas, interferências, falta de material, acidentes, recebimentos e problemas vão para ocorrências. Só crie ocorrência quando o relato citar um fato desse tipo; descrição de serviço ou das condições do local não é ocorrência. Não crie equipe nem efetivo que não foram ditos. Em "obs" coloque só o que não couber nos outros campos.`;
 
 // ─────────── 1. Contar o dia (voz ou texto) ───────────
 let REC=null;
@@ -7142,6 +7145,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v98: varredura: links das fotos certos ao editar FVS/auditoria; assinaturas gravadas menores; aviso de banco quase cheio; IA por voz não cria ocorrência/equipe que não foi dita; atualização automática só após 5 min fora do app
 // MGI PRO · v97: IA pelas fotos gera só atividades (sem ocorrências, efetivo ou equipamentos), sem repetir serviço, e refaz as que ela mesma criou
 // MGI PRO · v96: atualização automática (version.json) em todos os aparelhos; diário sem assinatura do fiscal na tela; sincronização envia o texto antes das fotos; editar não muda a obra; apagar foto mantém os links certos
 // MGI PRO · v95: fotos não somem ao editar diário (diário vindo da nuvem ou rascunho guardado sem fotos)
@@ -8546,7 +8550,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   if(typeof carregarFVS==="function"){ var _cf=carregarFVS; window.carregarFVS=carregarFVS=function(id){ var r=_cf.apply(this,arguments); if(id!=="__rasc_fvs"&&state.currentService&&state.currentService.id===(((state.fvsSalvas||[]).find(function(x){ return x.id===id; })||{}).serviceId)){ window.__fvsEdit=id; window.__fvsRascId=id; } return r; }; }
   if(typeof salvarFVS==="function"){ var _sf=salvarFVS; window.salvarFVS=salvarFVS=function(){ var n=(state.fvsSalvas||[]).length, ed=window.__fvsEdit, ch=window.__fvsRascId; var r=_sf.apply(this,arguments);
       if((state.fvsSalvas||[]).length>n){ var novo=state.fvsSalvas[state.fvsSalvas.length-1];
-        if(ed){ var velho=state.fvsSalvas.find(function(x){ return x.id===ed; }); if(velho&&velho.serviceId===novo.serviceId){ novo.id=ed; ["_cri","_hist","fotosUrl","_med"].forEach(function(k){ if(velho[k]) novo[k]=velho[k]; });
+        if(ed){ var velho=state.fvsSalvas.find(function(x){ return x.id===ed; }); if(velho&&velho.serviceId===novo.serviceId){ novo.id=ed; ["_cri","_hist","_med"].forEach(function(k){ if(velho[k]) novo[k]=velho[k]; }); try{ novo.fotosUrl=urlsIguais(novo.fotos,velho); }catch(e){} /* v98: link de cada foto acompanha a foto certa */
             state.fvsSalvas=state.fvsSalvas.filter(function(x){ return x!==velho; }); try{ salvarFVSLS(); }catch(e){} } }
         window.__fvsEdit=novo.id; apagar(KF); R.tirar("fvs",ch); window.__fvsRascId=novo.id; }
       return r; }; }
@@ -8574,7 +8578,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   if(typeof carregarAuditoria==="function"){ var _ca=carregarAuditoria; window.carregarAuditoria=carregarAuditoria=function(id){ var r=_ca.apply(this,arguments); if(id!=="__rasc_aud"&&(state.auditoriasSalvas||[]).some(function(x){ return x.id===id; })){ window.__audEdit=id; window.__audRascId=id; } return r; }; }
   if(typeof salvarAuditoria==="function"){ var _sa=salvarAuditoria; window.salvarAuditoria=salvarAuditoria=function(){ var n=(state.auditoriasSalvas||[]).length, ed=window.__audEdit, ch=window.__audRascId; var r=_sa.apply(this,arguments);
       if((state.auditoriasSalvas||[]).length>n){ var novo=state.auditoriasSalvas[state.auditoriasSalvas.length-1];
-        if(ed){ var velho=state.auditoriasSalvas.find(function(x){ return x.id===ed; }); if(velho){ novo.id=ed; ["_cri","_hist","fotosUrl"].forEach(function(k){ if(velho[k]) novo[k]=velho[k]; });
+        if(ed){ var velho=state.auditoriasSalvas.find(function(x){ return x.id===ed; }); if(velho){ novo.id=ed; ["_cri","_hist"].forEach(function(k){ if(velho[k]) novo[k]=velho[k]; }); try{ novo.fotosUrl=urlsIguais(novo.fotos,velho); }catch(e){} /* v98: link de cada foto acompanha a foto certa */
             state.auditoriasSalvas=state.auditoriasSalvas.filter(function(x){ return x!==velho; }); try{ salvarAuditoriasLS(); }catch(e){} } }
         window.__audEdit=novo.id; apagar(KA); R.tirar("aud",ch); window.__audRascId=novo.id; }
       return r; }; }
