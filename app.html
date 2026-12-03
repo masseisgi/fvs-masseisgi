@@ -3004,7 +3004,7 @@ async function enviarNuvem(){
 // ===== v100: registros na nuvem, um documento por registro (dados/{empresa}/registros/{lista}__{id}) =====
 // Acaba com o limite de 1 MB do registro único da empresa. O documento principal guarda obras, ações, critérios, configurações.
 const MGI_REG_LISTAS=["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais"];
-const MGI_REG_LEGADO=true; // true = também grava as listas no documento principal (compatibilidade durante a migração)
+const MGI_REG_LEGADO=false; // true = também grava as listas no documento principal (compatibilidade durante a migração)
 function _regCol(){ return window.MGI_DB.collection("dados").doc(window.MGI_USER.tenantId).collection("registros"); }
 function _regDocId(k,id){ return k+"__"+String(id).replace(/[\/#\[\]\.]/g,"_").slice(0,400); }
 function _regLimpo(v){ return JSON.parse(JSON.stringify(v,(k,x)=>(x===undefined||(typeof x==="number"&&!isFinite(x)))?null:x)); }
@@ -5210,7 +5210,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=100; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=101; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -7230,6 +7230,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v101: fim da gravação dupla; as listas saem do documento principal (avisos, resumo mensal e painel já leem os registros)
 // MGI PRO · v100: registros na nuvem um por documento (dados/{empresa}/registros): fim do limite de 1 MB; leitura incremental; migração automática
 // MGI PRO · v99: assinaturas vão para o armazenamento de arquivos (no banco só o link); tela de sincronização com fotos/assinaturas pendentes e espaço usado; selo "IA · confira"; fotos ~45% mais leves; conferência antes de assinar o diário; histórico do que mudou em cada diário
 // MGI PRO · v98: varredura: links das fotos certos ao editar FVS/auditoria; assinaturas gravadas menores; aviso de banco quase cheio; IA por voz não cria ocorrência/equipe que não foi dita; atualização automática só após 5 min fora do app
