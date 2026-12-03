@@ -492,7 +492,7 @@ textarea.input-f{resize:vertical;min-height:52px}
     <select id="obra-select" onchange="selecionarObra(this.value)" style="flex:1;min-width:140px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:.82rem;font-family:inherit"></select>
     <button onclick="abrirModalObra()" style="background:transparent;border:1px solid var(--cyan);color:var(--cyan);border-radius:8px;padding:8px 12px;font-size:.76rem;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">+ Nova obra</button>
     <button onclick="abrirGerenciarObras()" style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:8px 10px;font-size:.76rem;cursor:pointer;font-family:inherit">⚙️</button>
-    <span id="sync-status" style="font-size:.68rem;color:var(--muted);white-space:nowrap;margin-left:auto"></span>
+    <span id="sync-status" title="Ver situação da sincronização" onclick="if(window.mgiDiagnostico&&window.MGI_DB&&window.MGI_USER) mgiDiagnostico()" style="font-size:.68rem;color:var(--muted);white-space:nowrap;margin-left:auto;cursor:pointer"></span>
   </div>
   <!-- TABS (muda conforme módulo) -->
   <div class="tabs" id="tabs-iso">
@@ -2228,6 +2228,15 @@ function saveDiarioSign(which){
     alert("Desenhe a assinatura primeiro!");
     return;
   }
+  // v99: conferência antes de assinar
+  if(which==="rt"){ try{ saveDiario(); }catch(e){} const d=state.diarioAtual||{}, f=[];
+    if(!d.data) f.push("data do registro"); if(!d.tempo) f.push("condição do tempo");
+    if(!d.manha&&!d.tarde&&!d.noite) f.push("turnos trabalhados");
+    const at=(d.atividades||[]).filter(a=>a&&a.desc); if(!at.length) f.push("atividades executadas"); else if(at.some(a=>!a.local)) f.push("local de "+at.filter(a=>!a.local).length+" atividade(s)");
+    const ef=(d.mo||[]).reduce((t,m)=>t+(parseInt(m&&m.qtd,10)||0),0); if(!ef) f.push("efetivo (mão de obra)");
+    const ia=[...(d.atividades||[]),...(d.ocorrencias||[]),...(d.mo||[]),...(d.eq||[])].filter(x=>x&&x.ia).length; if(ia) f.push(ia+" item(ns) preenchido(s) pela IA ainda não conferido(s)");
+    if(f.length&&!confirm("Antes de assinar, confira:\n\n• "+f.join("\n• ")+"\n\nAssinar mesmo assim?")) return;
+    [...(d.atividades||[]),...(d.ocorrencias||[]),...(d.mo||[]),...(d.eq||[])].forEach(x=>{ if(x) delete x.ia; }); try{ renderATList(); renderOCList(); renderMOList(); renderEQList(); }catch(e){} }
   const dataURL = _mgiAssinPequena(canvas);
   if(which==="rt") state.diarioAtual.signRTImg = dataURL;
   else state.diarioAtual.signFiscalImg = dataURL;
@@ -2271,8 +2280,12 @@ function presetMO(funcoes){
   renderMOList();
 }
 function delMO(i){ state.diarioAtual.mo.splice(i,1); renderMOList(); }
-function updMO(i,k,v){ state.diarioAtual.mo[i][k]=v; }
+function updMO(i,k,v){ state.diarioAtual.mo[i][k]=v; delete state.diarioAtual.mo[i].ia; }
 
+// v99: texto com aspas não quebra o campo; selo "IA · confira" no que a IA preencheu
+function _ea(v){ return String(v==null?"":v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+(function(){ try{ const st=document.createElement("style"); st.textContent='.row-item.mgi-ia{position:relative;box-shadow:inset 3px 0 0 #8b5cf6}.row-item.mgi-ia::after{content:"🤖 IA · confira";position:absolute;top:-7px;right:36px;font:700 .56rem/1.5 Barlow,system-ui,sans-serif;background:#8b5cf6;color:#fff;border-radius:6px;padding:0 6px;pointer-events:none}'; document.head.appendChild(st);
+  document.addEventListener("input",function(e){ const r=e.target&&e.target.closest&&e.target.closest(".row-item.mgi-ia"); if(r) r.classList.remove("mgi-ia"); },true); }catch(e){} })();
 function renderMOList(){
   const list = document.getElementById("mo-list");
   if(!list) return;
@@ -2284,10 +2297,10 @@ function renderMOList(){
   list.innerHTML = `<div style="display:grid;grid-template-columns:1fr 80px 80px 30px;gap:6px;padding:0 8px;margin-bottom:4px">
     <div class="row-field-lbl">Função</div><div class="row-field-lbl">Qtd</div><div class="row-field-lbl">Horas</div><div></div>
   </div>` + state.diarioAtual.mo.map((m,i)=>`
-  <div class="row-item row-mo">
-    <input class="input-f" placeholder="Ex: Pedreiro" value="${m.funcao||""}" oninput="updMO(${i},'funcao',this.value)"/>
-    <input class="input-f" type="number" placeholder="0" value="${m.qtd||""}" oninput="updMO(${i},'qtd',this.value)"/>
-    <input class="input-f" placeholder="8h" value="${m.horas||""}" oninput="updMO(${i},'horas',this.value)"/>
+  <div class="row-item row-mo${m.ia?" mgi-ia":""}">
+    <input class="input-f" placeholder="Ex: Pedreiro" value="${_ea(m.funcao)}" oninput="updMO(${i},'funcao',this.value)"/>
+    <input class="input-f" type="number" placeholder="0" value="${_ea(m.qtd)}" oninput="updMO(${i},'qtd',this.value)"/>
+    <input class="input-f" placeholder="8h" value="${_ea(m.horas)}" oninput="updMO(${i},'horas',this.value)"/>
     <button class="row-del" onclick="delMO(${i})">✕</button>
   </div>`).join("");
 }
@@ -2302,7 +2315,7 @@ function presetEQ(items){
   renderEQList();
 }
 function delEQ(i){ state.diarioAtual.eq.splice(i,1); renderEQList(); }
-function updEQ(i,k,v){ state.diarioAtual.eq[i][k]=v; }
+function updEQ(i,k,v){ state.diarioAtual.eq[i][k]=v; delete state.diarioAtual.eq[i].ia; }
 
 function renderEQList(){
   const list = document.getElementById("eq-list");
@@ -2314,10 +2327,10 @@ function renderEQList(){
   list.innerHTML = `<div style="display:grid;grid-template-columns:1fr 80px 80px 30px;gap:6px;padding:0 8px;margin-bottom:4px">
     <div class="row-field-lbl">Equipamento</div><div class="row-field-lbl">H. trab.</div><div class="row-field-lbl">H. parado</div><div></div>
   </div>` + state.diarioAtual.eq.map((e,i)=>`
-  <div class="row-item row-eq">
-    <input class="input-f" placeholder="Ex: Retroescavadeira" value="${e.nome||""}" oninput="updEQ(${i},'nome',this.value)"/>
-    <input class="input-f" placeholder="6h" value="${e.ht||""}" oninput="updEQ(${i},'ht',this.value)"/>
-    <input class="input-f" placeholder="2h" value="${e.hp||""}" oninput="updEQ(${i},'hp',this.value)"/>
+  <div class="row-item row-eq${e.ia?" mgi-ia":""}">
+    <input class="input-f" placeholder="Ex: Retroescavadeira" value="${_ea(e.nome)}" oninput="updEQ(${i},'nome',this.value)"/>
+    <input class="input-f" placeholder="6h" value="${_ea(e.ht)}" oninput="updEQ(${i},'ht',this.value)"/>
+    <input class="input-f" placeholder="2h" value="${_ea(e.hp)}" oninput="updEQ(${i},'hp',this.value)"/>
     <button class="row-del" onclick="delEQ(${i})">✕</button>
   </div>`).join("");
 }
@@ -2328,7 +2341,7 @@ function addAT(){
   renderATList();
 }
 function delAT(i){ state.diarioAtual.atividades.splice(i,1); renderATList(); }
-function updAT(i,k,v){ state.diarioAtual.atividades[i][k]=v; }
+function updAT(i,k,v){ state.diarioAtual.atividades[i][k]=v; delete state.diarioAtual.atividades[i].ia; }
 
 function renderATList(){
   const list = document.getElementById("at-list");
@@ -2338,12 +2351,12 @@ function renderATList(){
     return;
   }
   list.innerHTML = state.diarioAtual.atividades.map((a,i)=>`
-  <div class="row-item" style="grid-template-columns:1fr 30px">
+  <div class="row-item${a.ia?" mgi-ia":""}" style="grid-template-columns:1fr 30px">
     <div style="display:flex;flex-direction:column;gap:6px">
-      <input class="input-f" placeholder="Descrição do serviço executado" value="${a.desc||""}" oninput="updAT(${i},'desc',this.value)"/>
+      <input class="input-f" placeholder="Descrição do serviço executado" value="${_ea(a.desc)}" oninput="updAT(${i},'desc',this.value)"/>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <input class="input-f" placeholder="Local/estaca (ex: Est. 12+20)" value="${a.local||""}" oninput="updAT(${i},'local',this.value)"/>
-        <input class="input-f" placeholder="Quantitativo (ex: 45 m)" value="${a.quant||""}" oninput="updAT(${i},'quant',this.value)"/>
+        <input class="input-f" placeholder="Local/estaca (ex: Est. 12+20)" value="${_ea(a.local)}" oninput="updAT(${i},'local',this.value)"/>
+        <input class="input-f" placeholder="Quantitativo (ex: 45 m)" value="${_ea(a.quant)}" oninput="updAT(${i},'quant',this.value)"/>
       </div>
     </div>
     <button class="row-del" onclick="delAT(${i})">✕</button>
@@ -2359,7 +2372,7 @@ function addOCTipo(tipo, descSugerida){
   addOC(tipo, descSugerida);
 }
 function delOC(i){ state.diarioAtual.ocorrencias.splice(i,1); renderOCList(); }
-function updOC(i,k,v){ state.diarioAtual.ocorrencias[i][k]=v; }
+function updOC(i,k,v){ state.diarioAtual.ocorrencias[i][k]=v; delete state.diarioAtual.ocorrencias[i].ia; }
 
 function renderOCList(){
   const list = document.getElementById("oc-list");
@@ -2369,9 +2382,9 @@ function renderOCList(){
     return;
   }
   list.innerHTML = state.diarioAtual.ocorrencias.map((o,i)=>`
-  <div class="row-item" style="grid-template-columns:110px 1fr 30px">
-    <input class="input-f" placeholder="Tipo" value="${o.tipo||""}" oninput="updOC(${i},'tipo',this.value)"/>
-    <input class="input-f" placeholder="Descrição da ocorrência" value="${o.desc||""}" oninput="updOC(${i},'desc',this.value)"/>
+  <div class="row-item${o.ia?" mgi-ia":""}" style="grid-template-columns:110px 1fr 30px">
+    <input class="input-f" placeholder="Tipo" value="${_ea(o.tipo)}" oninput="updOC(${i},'tipo',this.value)"/>
+    <input class="input-f" placeholder="Descrição da ocorrência" value="${_ea(o.desc)}" oninput="updOC(${i},'desc',this.value)"/>
     <button class="row-del" onclick="delOC(${i})">✕</button>
   </div>`).join("");
 }
@@ -2413,6 +2426,14 @@ function salvarDiario(){
   d.atualizadoEm = new Date().toISOString(); if(!d.autor && window.MGI_USER) d.autor = window.MGI_USER.email;
   // Verifica se já existe um registro com mesmo id (edição)
   const idx = state.diarios.findIndex(x=>x.id===d.id);
+  // v99: histórico de versões do diário (quem alterou, quando e o quê)
+  try{ const ant=idx>=0?state.diarios[idx]:null, por=(window.MGI_USER&&window.MGI_USER.email)||"este aparelho"; const H=Array.isArray(ant&&ant._mud)?ant._mud.slice():(Array.isArray(d._mud)?d._mud.slice():[]);
+    if(!ant){ if(!H.length) H.push({em:d.atualizadoEm,por,campos:["Registro criado"]}); }
+    else { const C=[["data","Data"],["tempo","Clima"],["tempM","Temperatura manhã"],["tempT","Temperatura tarde"],["chuvaH","Chuva"],["parou","Paralisação"],["manha","Turnos"],["tarde","Turnos"],["noite","Turnos"],["resp","Responsável técnico"],["mestre","Encarregado"],["mo","Mão de obra"],["eq","Equipamentos"],["atividades","Atividades"],["ocorrencias","Ocorrências"],["obs","Observações"],["signRTImg","Assinatura"]];
+      const j=v=>JSON.stringify(v==null?"":v,(k,x)=>k==="ia"?undefined:x); const mud=[...new Set(C.filter(([k])=>j(ant[k])!==j(d[k])).map(([,l])=>l))];
+      const nf=x=>Array.isArray(x.fotos)?x.fotos.filter(Boolean).length:(+x.fotos||0); if(nf(ant)!==nf(d)) mud.push("Fotos ("+nf(ant)+" → "+nf(d)+")");
+      if(mud.length) H.push({em:d.atualizadoEm,por,campos:mud}); }
+    d._mud=H.slice(-40); }catch(e){}
   if(idx>=0) state.diarios[idx] = {...d};
   else state.diarios.push({...d});
   salvarDiariosLS();
@@ -2860,6 +2881,9 @@ let _syncTimer = null;
 let _syncEmAndamento = false;
 
 // Remove campos pesados (fotos base64) antes de enviar pra nuvem
+// v99: assinaturas e outras imagens dos registros vão para o armazenamento de arquivos (como as fotos); no banco fica só o link
+function _mgiHash(t){ let a=2166136261,b=5381; for(let i=0;i<t.length;i++){ const c=t.charCodeAt(i); a=Math.imul(a^c,16777619); b=(Math.imul(b,33)+c)|0; } return t.length.toString(36)+"_"+(a>>>0).toString(36)+(b>>>0).toString(36); }
+function _mgiImgMapa(){ if(!window._mgiImgUrl){ try{ window._mgiImgUrl=JSON.parse(localStorage.getItem("mgi_img_url")||"{}"); }catch(e){ window._mgiImgUrl={}; } } return window._mgiImgUrl; }
 function semFotos(obj){
   const copia = JSON.parse(JSON.stringify(obj));
   function limpar(o){
@@ -2867,6 +2891,7 @@ function semFotos(obj){
     if(o && typeof o === "object"){
       Object.keys(o).forEach(k=>{
         if(k === "fotos"){ o[k] = Array.isArray(o[k]) ? o[k].length : 0; } // guarda só a contagem
+        else if(k!=="fotosUrl" && typeof o[k]==="string" && o[k].length>1500 && o[k].startsWith("data:image")){ const u=_mgiImgMapa()[_mgiHash(o[k])]; if(u) o[k]=u; }
         else limpar(o[k]);
       });
     }
@@ -2938,7 +2963,14 @@ async function mgiEnviarFotos(){
       }
       if(mudou) snap.atualizadoEm=new Date().toISOString();
     } }
-  }catch(e){ console.log("Fotos: envio pendente",e); }
+    // assinaturas e demais imagens embutidas nos registros
+    const mapa=_mgiImgMapa(); let na=0;
+    const visita=async(o)=>{ if(na>=40||!o||typeof o!=="object") return; for(const k of Object.keys(o)){ if(k==="fotos"||k==="fotosUrl") continue; const v=o[k];
+      if(typeof v==="string"&&v.length>1500&&v.startsWith("data:image")){ const h=_mgiHash(v); if(!mapa[h]){ const tipo=(v.match(/^data:(image\/[a-z+]+)/)||[])[1]||"image/png"; const ref=st.ref(`empresas/${t}/assinaturas/${h}.${tipo.includes("png")?"png":"jpg"}`); await ref.putString(v,"data_url",{contentType:tipo,customMetadata:{autor:window.MGI_USER.email||""}}); mapa[h]=await ref.getDownloadURL(); na++; } }
+      else if(v&&typeof v==="object") await visita(v); } };
+    for(const l of listas){ for(const snap of (l||[])){ if(snap) await visita(snap); } }
+    if(na){ try{ localStorage.setItem("mgi_img_url",JSON.stringify(mapa)); }catch(e){} n+=na; }
+  }catch(e){ console.log("Fotos: envio pendente",e); window._mgiErroEnvio={em:Date.now(),msg:String(e&&(e.code||e.message)||e)}; }
   finally{ _fotosEnviando=false; }
   return n;
 }
@@ -4486,11 +4518,11 @@ function mgiCarimbar(dataURL,ctx){
     caixas.forEach(c=>{ const by=h-bh+(bh-c.h)/2; g.fillStyle="rgba(255,255,255,0.96)"; g.beginPath(); if(g.roundRect) g.roundRect(c.x-m,by-m,c.w+2*m,c.h+2*m,m*1.5); else g.rect(c.x-m,by-m,c.w+2*m,c.h+2*m); g.fill(); g.drawImage(c.L,c.x,by,c.w,c.h); });
     g.fillStyle="#fff"; g.textBaseline="top"; const ty=h-bh+(bh-lh*linhas.length)/2;
     linhas.forEach((l,i)=>{ g.font=(l.b?"bold ":"")+fs+"px Arial, sans-serif"; g.fillText(l.t,x0,ty+i*lh); });
-    res(cv.toDataURL("image/jpeg",0.82));
+    res(cv.toDataURL("image/jpeg",0.74));
   }; img.onerror=()=>res(dataURL); img.src=dataURL; });
 }
 function _logoCarimbo(){ const c=state.empresaCfg||{}; const ob=(state.obras.find(o=>o.id===state.obraAtual)||{}); return ob.logo||c.logo||""; }
-function mgiComprimirFoto(dataURL,max=1600,q=0.8){
+function mgiComprimirFoto(dataURL,max=1280,q=0.76){ // v99: fotos mais leves (~45% menores), mesma nitidez no relatório
   return new Promise(res=>{ try{ const img=new Image(); img.onload=()=>{ let w=img.naturalWidth,h=img.naturalHeight; const r=Math.min(1,max/Math.max(w,h)); w=Math.round(w*r); h=Math.round(h*r);
     const c=document.createElement("canvas"); c.width=w; c.height=h; c.getContext("2d").drawImage(img,0,0,w,h); const out=c.toDataURL("image/jpeg",q); res(out.length<dataURL.length?out:dataURL); };
     img.onerror=()=>res(dataURL); img.src=dataURL; }catch(e){ res(dataURL); } });
@@ -5187,7 +5219,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=98; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=99; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -6159,6 +6191,7 @@ window.mgiRestaurar=function(inp){ const f=inp.files&&inp.files[0]; if(!f) retur
    if(typeof mgiMesclarEstado==="function") mgiMesclarEstado(d); state.liberacoes=_mesclarLista(state.liberacoes||[],d.liberacoes,{},false); state.docsCtl=_mesclarLista(state.docsCtl||[],d.docsCtl,{},false); mgiLog("Restaurou backup",d.geradoEm); persistir(); alert("Backup mesclado."); location.reload(); }catch(e){ alert("Arquivo de backup inválido."); } }; r.readAsText(f); };
 window.mgiHistorico=function(){ const L=(state.historico||[]).slice(0,200); modal(`<h3>🕓 Registro de alterações</h3><p style="margin:0;color:var(--muted);font-size:.82rem">Quem fez o quê e quando, para rastreabilidade em auditoria.</p><div class="rg-lista">${L.map(h=>`<div class="rg-it"><div class="rg-tx"><span class="rg-tp">${new Date(h.em).toLocaleString("pt-BR")}</span><b>${$e(h.acao)}</b><span>${$e(h.alvo||"")}${h.por?" · "+$e(h.por):""}</span></div></div>`).join("")||`<p class="pi-nada">Sem alterações registradas ainda.</p>`}</div><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFerramentas()">Voltar</button></div>`,"rg-box"); };
 function fotosPendentes(){ let n=0; [state.fvsSalvas,state.auditoriasSalvas,state.diarios,state.liberacoes,state.dds,state.materiais].forEach(l=>(l||[]).forEach(s=>{ const f=s.fotos, u=s.fotosUrl; if(Array.isArray(f)) f.forEach((x,i)=>{ if(typeof x==="string"&&x.startsWith("data:")&&!(u&&u[i])) n++; }); else if(f&&typeof f==="object") Object.keys(f).forEach(k=>(f[k]||[]).forEach((x,i)=>{ if(typeof x==="string"&&x.startsWith("data:")&&!(u&&u[k]&&u[k][i])) n++; })); })); return n; }
+window.mgiFotosPendentes=fotosPendentes;
 window.mgiFerramentas=function(){ const fp=fotosPendentes(), on=navigator.onLine;
   const op=(ic,t,d,fn)=>`<button class="rel-op" onclick="${fn}"><span>${ic}</span><div><b>${t}</b><small>${d}</small></div></button>`;
   modal(`<h3>🧰 Ferramentas</h3>
@@ -6699,19 +6732,20 @@ window.mgiDfDesfazer=function(){ if(!ANTES) return; state.diarioAtual=ANTES; ANT
 // ─────────── Mesclar dados no registro (sem apagar o que já foi digitado) ───────────
 function aplicar(j,origem){
   const d=D(); const n={mo:0,eq:0,at:0,oc:0};
+  const _ia=/\bIA\b/.test(origem||"")?"ia":"";
   if(j.tempo){ const t=tempoDe(j.tempo); if(t) d.tempo=t; }
   ["tempM","tempT","chuvaH"].forEach(k=>{ if(j[k]!=null&&String(j[k]).trim()!=="") d[k]=String(j[k]).replace(/°\s*C?/gi,"").trim(); });
   if(j.parou&&["Não","Parcial","Sim"].includes(j.parou)) d.parou=j.parou;
   if(j.turnos){ ["manha","tarde","noite"].forEach(k=>{ if(j.turnos[k]===true) d[k]=true; }); }
   if(j.mestre&&!d.mestre) d.mestre=j.mestre;
-  (j.mo||[]).forEach(m=>{ if(!m||!m.funcao) return; const i=d.mo.findIndex(x=>norm(x.funcao)===norm(m.funcao)); const v={funcao:m.funcao,qtd:m.qtd!=null?String(m.qtd):"",horas:m.horas||""};
+  (j.mo||[]).forEach(m=>{ if(!m||!m.funcao) return; const i=d.mo.findIndex(x=>norm(x.funcao)===norm(m.funcao)); const v={funcao:m.funcao,qtd:m.qtd!=null?String(m.qtd):"",horas:m.horas||""}; if(_ia) v.ia=_ia;
     if(i>=0){ if(v.qtd) d.mo[i].qtd=v.qtd; if(v.horas) d.mo[i].horas=v.horas; } else { d.mo.push(v); } n.mo++; });
-  (j.eq||[]).forEach(e=>{ if(!e||!e.nome) return; const i=d.eq.findIndex(x=>norm(x.nome)===norm(e.nome)); const v={nome:e.nome,ht:e.ht||"",hp:e.hp||""};
+  (j.eq||[]).forEach(e=>{ if(!e||!e.nome) return; const i=d.eq.findIndex(x=>norm(x.nome)===norm(e.nome)); const v={nome:e.nome,ht:e.ht||"",hp:e.hp||""}; if(_ia) v.ia=_ia;
     if(i>=0){ if(v.ht) d.eq[i].ht=v.ht; if(v.hp) d.eq[i].hp=v.hp; } else d.eq.push(v); n.eq++; });
   const _tk=t=>new Set(norm(t).split(/[^a-z0-9]+/).filter(w=>w.length>3)); const _par=(a,b)=>{ const A=_tk(a),B=_tk(b); if(!A.size||!B.size) return false; let c=0; A.forEach(w=>{ if(B.has(w)) c++; }); return c/Math.min(A.size,B.size)>=0.7; };
   (j.atividades||[]).forEach(a=>{ if(!a||!a.desc) return; if(d.atividades.some(x=>(norm(x.desc)===norm(a.desc)&&norm(x.local)===norm(a.local))||(x.desc&&_par(x.desc,a.desc)))) return; const vazia=d.atividades.findIndex(x=>!x.desc&&!x.local&&!x.quant);
-    const v={desc:a.desc,local:a.local||"",quant:a.quant||""}; if(a.ia) v.ia=a.ia; if(vazia>=0) d.atividades[vazia]=v; else d.atividades.push(v); n.at++; });
-  (j.ocorrencias||[]).forEach(o=>{ if(!o||!o.desc) return; if(d.ocorrencias.some(x=>norm(x.desc)===norm(o.desc))) return; d.ocorrencias.push({tipo:o.tipo||"Registro",desc:o.desc}); n.oc++; });
+    const v={desc:a.desc,local:a.local||"",quant:a.quant||""}; if(a.ia||_ia) v.ia=a.ia||_ia; if(vazia>=0) d.atividades[vazia]=v; else d.atividades.push(v); n.at++; });
+  (j.ocorrencias||[]).forEach(o=>{ if(!o||!o.desc) return; if(d.ocorrencias.some(x=>norm(x.desc)===norm(o.desc))) return; d.ocorrencias.push(Object.assign({tipo:o.tipo||"Registro",desc:o.desc},_ia?{ia:_ia}:{})); n.oc++; });
   if(j.obs&&String(j.obs).trim()){ d.obs=d.obs&&!d.obs.includes(j.obs)?(d.obs.trim()+"\n"+j.obs.trim()):j.obs.trim(); }
   renderDiarioForm();
   const partes=[n.mo&&n.mo+" função(ões)",n.eq&&n.eq+" equipamento(s)",n.at&&n.at+" atividade(s)",n.oc&&n.oc+" ocorrência(s)"].filter(Boolean);
@@ -7256,6 +7290,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v99: assinaturas vão para o armazenamento de arquivos (no banco só o link); tela de sincronização com fotos/assinaturas pendentes e espaço usado; selo "IA · confira"; fotos ~45% mais leves; conferência antes de assinar o diário; histórico do que mudou em cada diário
 // MGI PRO · v98: varredura: links das fotos certos ao editar FVS/auditoria; assinaturas gravadas menores; aviso de banco quase cheio; IA por voz não cria ocorrência/equipe que não foi dita; atualização automática só após 5 min fora do app
 // MGI PRO · v97: IA pelas fotos gera só atividades (sem ocorrências, efetivo ou equipamentos), sem repetir serviço, e refaz as que ela mesma criou
 // MGI PRO · v96: atualização automática (version.json) em todos os aparelhos; diário sem assinatura do fiscal na tela; sincronização envia o texto antes das fotos; editar não muda a obra; apagar foto mantém os links certos
@@ -7597,6 +7632,11 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
     var tr=vivos(state.trechos).map(function(t){ var o=(state.obras||[]).find(function(x){ return x.id===t.obraId; }); return '• '+(t.nome||"(sem nome)")+' <span style="color:var(--muted)">('+(o?o.nome:"obra não encontrada")+')</span>'; }).join("<br>");
     m.innerHTML='<div class="fm-box" id="sd-box"><h3>🔄 Sincronização</h3>'+
       '<div style="font-size:.84rem;line-height:1.6;color:var(--text)"><b>Usuário:</b> '+(window.MGI_USER?window.MGI_USER.email+" ("+window.MGI_USER.role+")":"não conectado")+'<br><b>Empresa:</b> '+((window.MGI_EMPRESA||{}).nome||"—")+'<br><b>Obra selecionada:</b> '+(ob?ob.nome:"nenhuma")+'<br><b>Internet:</b> '+(navigator.onLine?"conectado":"sem conexão")+'<br><b>Último envio confirmado neste aparelho:</b> '+(ultimoOk?new Date(ultimoOk).toLocaleTimeString("pt-BR"):"nesta sessão, nenhum")+'<br><b>Última gravação na nuvem:</b> '+ult+' '+(nuvem&&nuvem.atualizadoPor?"por "+nuvem.atualizadoPor:"")+
+      (function(){ try{ var fp=window.mgiFotosPendentes?mgiFotosPendentes():0, mp=_mgiImgMapa(), ap=0; ["fvsSalvas","auditoriasSalvas","diarios","liberacoes","dds","materiais"].forEach(function(k){ (state[k]||[]).forEach(function(r){ (function v(o){ if(!o||typeof o!=="object") return; Object.keys(o).forEach(function(kk){ if(kk==="fotos"||kk==="fotosUrl") return; var x=o[kk]; if(typeof x==="string"&&x.length>1500&&x.indexOf("data:image")===0&&!mp[_mgiHash(x)]) ap++; else if(x&&typeof x==="object") v(x); }); })(r); }); });
+        var tam=nuvem?JSON.stringify(nuvem).length:(window._mgiTamNuvem||0), pc=Math.min(100,Math.round(tam/10485.76)), cor=pc>85?"#ef4444":pc>65?"#f59e0b":"#14CE8D";
+        return '<br><b>Versão do app:</b> '+(window.MGI_APP_V||"—")+'<br><b>Fotos aguardando envio:</b> '+(fp||"nenhuma")+'<br><b>Assinaturas aguardando envio:</b> '+(ap||"nenhuma")+
+          '<br><b>Espaço usado no banco da empresa:</b> '+Math.round(tam/1024)+' KB de 1.024 KB ('+pc+'%)<div style="height:8px;border-radius:6px;background:rgba(148,163,184,.25);margin:4px 0 2px"><div style="height:8px;border-radius:6px;width:'+pc+'%;background:'+cor+'"></div></div>'+
+          (window._mgiErroEnvio?'<br><b style="color:#ef4444">Último erro no envio de arquivos:</b> '+String(window._mgiErroEnvio.msg).replace(/</g,"&lt;")+' ('+new Date(window._mgiErroEnvio.em).toLocaleTimeString("pt-BR")+')':''); }catch(e){ return ''; } })()+
       (pendente?'<br><b style="color:#f59e0b">Há alterações pendentes de envio.</b>':'')+
       (ultimoErro||erroLer?'<br><b style="color:#ef4444">Erro:</b> '+(ultimoErro||erroLer):'')+'</div>'+
       '<table class="sd-t"><thead><tr><th>Item</th><th>Neste aparelho</th><th>Na nuvem</th><th></th></tr></thead><tbody>'+linhas+'</tbody></table>'+
@@ -7877,6 +7917,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
       (d.obs?'<div class="ddv-s"><h4>📝 Observações</h4><div class="vw-i">'+E(d.obs)+'</div></div>':'')+
       (nF?'<div class="ddv-s"><h4>📷 Fotos</h4>'+(fs.length?'<div class="ddv-f">'+fs.map(function(f,i){ return '<img src="'+f+'" alt="Foto '+(i+1)+'" onclick="mgiDDSFotoZoom(this.src)">'; }).join("")+'</div>':'<p class="pi-nada">'+nF+' foto(s) ainda sendo enviadas pelo aparelho que registrou.</p>')+'</div>':'')+
       '<div class="ddv-s"><h4>Assinaturas</h4><div class="vw-ass"><div>'+(d.signRTImg?'<img src="'+d.signRTImg+'" alt="Assinatura">':'<i>sem assinatura</i>')+'<b>'+E(d.signRT||d.resp||"—")+'</b>Responsável técnico</div></div></div>'+
+      (Array.isArray(d._mud)&&d._mud.length?'<div class="ddv-s"><h4>🕓 Histórico de alterações</h4>'+d._mud.slice().reverse().map(function(h){ return '<div class="vw-i"><b>'+E(new Date(h.em).toLocaleString("pt-BR"))+' · '+E(h.por||"")+'</b><span class="o">'+E((h.campos||[]).join(", "))+'</span></div>'; }).join("")+'</div>':'')+
       '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiVoltar()">Voltar</button>'+(fiscal()?'':'<button class="ac5-cancel" onclick="mgiRegAbrir(\'Diário\',\''+d.id+'\')">✏️ Editar</button>')+botaoWA("dia_"+d.id,txt,fs)+'<button class="ac5-save" onclick="mgiRegPDF(\'Diário\',\''+d.id+'\')">📄 PDF</button></div>');
   };
   // Histórico do Diário: tocar no card abre a visualização
