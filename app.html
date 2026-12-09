@@ -5210,7 +5210,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=101; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=102; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -7230,6 +7230,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v102: voz do Sigi mais leve e descontraída na saudação (ajuste novo da voz do Thiago, frases no tom da apresentação, nomes em caixa alta sem soletrar); falas antigas geradas de novo (só guarda no aparelho a fala da voz nova)
 // MGI PRO · v101: fim da gravação dupla; as listas saem do documento principal (avisos, resumo mensal e painel já leem os registros)
 // MGI PRO · v100: registros na nuvem um por documento (dados/{empresa}/registros): fim do limite de 1 MB; leitura incremental; migração automática
 // MGI PRO · v99: assinaturas vão para o armazenamento de arquivos (no banco só o link); tela de sincronização com fotos/assinaturas pendentes e espaço usado; selo "IA · confira"; fotos ~45% mais leves; conferência antes de assinar o diário; histórico do que mudou em cada diário
@@ -9174,12 +9175,18 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   setTimeout(function(){ try{ mgiSigiCertificado(false); }catch(e){} },7000);
 
   // 12. Saudação toda vez que o app abre: nome da pessoa, empresa e obra
+  // v102: frase leve, no tom da apresentação da Massei; é a mesma que a voz fala (scripts/funcao/index.js, fraseOla): se mudar aqui, mude lá
+  window.mgiSigiFrase=function(turno,nome,emp,ob){ var art=/^(cons[oó]rcio|grupo|instituto|servi[cç]o|departamento|sindicato|banco|escrit[oó]rio|condom[ií]nio|munic[ií]pio|governo|sistema|centro|hospital|col[eé]gio)\b/i.test(emp)?"no":"na", B=function(x){ return "<b>"+esc(x)+"</b>"; };
+    var obra=ob?"a obra "+B(ob):"a obra", oi="<b>"+({"bom-dia":"Bom dia","boa-tarde":"Boa tarde","boa-noite":"Boa noite"}[turno]||"Olá")+(nome?", "+esc(nome):"")+"!</b> 👋 ";
+    if(turno==="bom-dia") return oi+(emp?"Que bom te ver "+art+" "+B(emp)+"! ":"")+"Café tomado? Então bora deixar "+obra+" tudo conforme hoje! ☕";
+    if(turno==="boa-tarde") return oi+(emp?"Olha só quem chegou "+art+" "+B(emp)+"! ":"")+"Bora deixar "+obra+" tudo conforme hoje?";
+    return oi+(emp?"Hora extra "+art+" "+B(emp)+", hein? ":"")+"Rapidinho e bora deixar "+obra+" tudo conforme! 🌙"; };
   window.mgiSigiOla=function(forcar){ try{ var h=new Date().getHours(), p=h<12?["Bom dia","bom-dia"]:h<18?["Boa tarde","boa-tarde"]:["Boa noite","boa-noite"];
       var d=new Date(), turno=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()+"|"+p[1]; if(!forcar){ var ja=""; try{ ja=localStorage.getItem("mgi_sigi_ola")||""; }catch(e){} if(ja===turno) return; try{ localStorage.setItem("mgi_sigi_ola",turno); }catch(e){} }
       var U=window.MGI_USER||{}, nome=String(U.nome||"").trim().split(/\s+/)[0]||"", emp=String((window.MGI_EMPRESA&&window.MGI_EMPRESA.nome)||"").trim().replace(/[\s,]+(ltda\.?|s\.?\/?a\.?|eireli|me|epp)\.?$/i,""), ob=((state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{}).nome||"";
-      var o={pose:"ola",texto:"<b>"+p[0]+(nome?", "+esc(nome):"")+"!</b> 👋 "+(emp?"Que bom te ver por aqui "+(/^(cons[oó]rcio|grupo|instituto|servi[cç]o|departamento|sindicato|banco|escrit[oó]rio|condom[ií]nio|munic[ií]pio|governo|sistema|centro|hospital|col[eé]gio)\b/i.test(emp)?"no":"na")+" <b>"+esc(emp)+"</b>. ":"")+"Bora deixar "+(ob?"a obra <b>"+esc(ob)+"</b>":"a obra")+" tudo conforme"+(h<18?" hoje":"")+"?",audio:p[1],dur:12000,fila:true,semAuto:true};
+      var o={pose:"ola",texto:mgiSigiFrase(p[1],nome,emp,ob),audio:p[1],dur:12000,fila:true,semAuto:true};
       // o balão aparece na hora; a voz com o nome da pessoa, da empresa e da obra entra assim que chegar (até 20 s); se não vier, toca o áudio fixo
-      var ck="mgi_sigi_voz|"+p[1]+"|"+(U.uid||U.email||"")+"|"+(state.obraAtual||"")+"|"+nome+"|"+emp+"|"+ob, guard=null; try{ guard=localStorage.getItem(ck); }catch(e){}
+      var ck="mgi_sigi_voz2|"+p[1]+"|"+(U.uid||U.email||"")+"|"+(state.obraAtual||"")+"|"+nome+"|"+emp+"|"+ob, guard=null; try{ guard=localStorage.getItem(ck); }catch(e){}
       var podeVoz=vozOn()&&typeof firebase!=="undefined"&&firebase.apps&&firebase.apps.length&&U.uid;
       var tocou=false; function toca(src){ if(tocou) return; tocou=true; o.audio=src; if(auto()&&document.getElementById("sg-toast")) tocar(src); }
       if(guard){ o.audio="data:audio/mpeg;base64,"+guard; fala(o); toca(o.audio); return; }
@@ -9187,10 +9194,10 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
       if(!podeVoz){ toca(p[1]); return; }
       var to=setTimeout(function(){ toca(p[1]); },20000);
       firebase.app().functions("southamerica-east1").httpsCallable("sigiVoz",{timeout:30000})({turno:p[1],obraId:state.obraAtual||null}).then(function(r){ var a=r&&r.data&&r.data.audio; if(!a){ clearTimeout(to); toca(p[1]); return; }
-          try{ Object.keys(localStorage).filter(function(k){ return k.indexOf("mgi_sigi_voz|")===0; }).slice(0,-9).forEach(function(k){ localStorage.removeItem(k); }); localStorage.setItem(ck,a); }catch(e){}
+          try{ Object.keys(localStorage).filter(function(k){ return k.indexOf("mgi_sigi_voz")===0; }).slice(0,-9).forEach(function(k){ localStorage.removeItem(k); }); if(r.data.versao) localStorage.setItem(ck,a); }catch(e){}
           clearTimeout(to); toca("data:audio/mpeg;base64,"+a);
           // deixa pronta a fala dos outros turnos desta obra (gera uma vez só)
-          ["bom-dia","boa-tarde","boa-noite"].filter(function(t){ return t!==p[1]; }).forEach(function(t,k){ setTimeout(function(){ try{ var c2=ck.replace("|"+p[1]+"|","|"+t+"|"); if(localStorage.getItem(c2)) return; firebase.app().functions("southamerica-east1").httpsCallable("sigiVoz",{timeout:30000})({turno:t,obraId:state.obraAtual||null}).then(function(r2){ var a2=r2&&r2.data&&r2.data.audio; if(a2) try{ localStorage.setItem(c2,a2); }catch(e){} }).catch(function(){}); }catch(e){} },15000+k*8000); });
+          ["bom-dia","boa-tarde","boa-noite"].filter(function(t){ return t!==p[1]; }).forEach(function(t,k){ setTimeout(function(){ try{ var c2=ck.replace("|"+p[1]+"|","|"+t+"|"); if(localStorage.getItem(c2)) return; firebase.app().functions("southamerica-east1").httpsCallable("sigiVoz",{timeout:30000})({turno:t,obraId:state.obraAtual||null}).then(function(r2){ var a2=r2&&r2.data&&r2.data.audio; if(a2&&r2.data.versao) try{ localStorage.setItem(c2,a2); }catch(e){} }).catch(function(){}); }catch(e){} },15000+k*8000); });
         }).catch(function(){ clearTimeout(to); toca(p[1]); });
     }catch(e){} };
   (function(){ var n=0; var iv=setInterval(function(){ n++; if(n>40){ clearInterval(iv); return; } if(document.getElementById("mgi-tut")) return; if(!window.MGI_USER&&n<12) return; clearInterval(iv); mgiSigiOla(); },500); })();

@@ -74,7 +74,21 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const crypto = require("crypto");
 const ELEVEN = defineSecret("ELEVENLABS_KEY");
-let vozId = null, modeloId = null;
+let vozId = null;
+// v102: voz mais solta e descontraída (tom da apresentação da Massei)
+// stability baixo = fala menos "lida"; style = mais entonação. Mudou o ajuste? troque VOZ_VERSAO para gerar as falas de novo.
+const VOZ_VERSAO = "v102", VOZ_MODELO = "eleven_multilingual_v2";
+const VOZ_AJUSTE = { stability: 0.3, similarity_boost: 0.8, style: 0.4, use_speaker_boost: true };
+// nomes em CAIXA ALTA viram "Caixa Alta" para a voz não soletrar (siglas curtas, como ETE ou SB, ficam como estão)
+function falado(s) { return String(s || "").split(" ").map(w => /^[A-ZÀ-Ý0-9]{4,}$/.test(w) && /[A-ZÀ-Ý]/.test(w) ? w.charAt(0) + w.slice(1).toLowerCase() : w).join(" ").replace(/\b(De|Da|Do|Das|Dos|E)\b(?!$)/g, (m, x, i) => i ? m.toLowerCase() : m); }
+// mesma frase do balão no app (app.html, mgiSigiFrase): se mudar aqui, mude lá
+function fraseOla(turno, nome, en, on) {
+  const art = /^(cons[oó]rcio|grupo|instituto|servi[cç]o|departamento|sindicato|banco|escrit[oó]rio|condom[ií]nio|munic[ií]pio|governo|sistema|centro|hospital|col[eé]gio)\b/i.test(en) ? "no" : "na";
+  const obra = on ? "a obra " + on : "a obra", oi = { "bom-dia": "Bom dia", "boa-tarde": "Boa tarde", "boa-noite": "Boa noite" }[turno] + (nome ? ", " + nome : "") + "!";
+  if (turno === "bom-dia") return oi + " " + (en ? "Que bom te ver " + art + " " + en + "! " : "") + "Café tomado? Então bora deixar " + obra + " tudo conforme hoje!";
+  if (turno === "boa-tarde") return oi + " " + (en ? "Olha só quem chegou " + art + " " + en + "! " : "") + "Bora deixar " + obra + " tudo conforme hoje?";
+  return oi + " " + (en ? "Hora extra " + art + " " + en + ", hein? " : "") + "Rapidinho e bora deixar " + obra + " tudo conforme!";
+}
 function limpa(s) { return String(s || "").replace(/[^\p{L}\p{N} .,&/º°ª()-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60); }
 exports.sigiVoz = onCall({ region: "southamerica-east1", secrets: [ELEVEN], memory: "256MiB", timeoutSeconds: 60, maxInstances: 3 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre no app.");
@@ -86,13 +100,12 @@ exports.sigiVoz = onCall({ region: "southamerica-east1", secrets: [ELEVEN], memo
   const emp = (await db.collection("empresas").doc(t).get()).data() || {};
   const dados = (await db.collection("dados").doc(t).get()).data() || {};
   const obra = (dados.obras || []).find(o => o && o.id === d.obraId);
-  const nome = limpa(String(u.nome || "").split(/\s+/)[0]), en = limpa(emp.nome).replace(/[\s,]+(ltda\.?|s\.?\/?a\.?|eireli|me|epp)\.?$/i, ""), on = limpa(obra && obra.nome);
-  const saud = { "bom-dia": "Bom dia", "boa-tarde": "Boa tarde", "boa-noite": "Boa noite" }[turno];
-  const texto = saud + (nome ? ", " + nome : "") + "! " + (en ? "Que bom te ver por aqui " + (/^(cons[oó]rcio|grupo|instituto|servi[cç]o|departamento|sindicato|banco|escrit[oó]rio|condom[ií]nio|munic[ií]pio|governo|sistema|centro|hospital|col[eé]gio)\b/i.test(en) ? "no " : "na ") + en + ". " : "") + "Bora deixar " + (on ? "a obra " + on : "a obra") + " tudo conforme" + (turno === "boa-noite" ? "" : " hoje") + "?";
-  const hash = crypto.createHash("sha1").update(texto).digest("hex").slice(0, 24);
+  const nome = falado(limpa(String(u.nome || "").split(/\s+/)[0])), en = falado(limpa(emp.nome).replace(/[\s,]+(ltda\.?|s\.?\/?a\.?|eireli|me|epp)\.?$/i, "")), on = falado(limpa(obra && obra.nome));
+  const texto = fraseOla(turno, nome, en, on);
+  const hash = crypto.createHash("sha1").update(VOZ_VERSAO + "|" + texto).digest("hex").slice(0, 24);
   const arq = admin.storage().bucket().file("sigi-voz/" + t + "/" + hash + ".mp3");
   const [existe] = await arq.exists();
-  if (existe) { const [buf] = await arq.download(); return { texto, audio: buf.toString("base64"), cache: true }; }
+  if (existe) { const [buf] = await arq.download(); return { texto, audio: buf.toString("base64"), cache: true, versao: VOZ_VERSAO }; }
   // proteção dos créditos: no máximo 40 falas novas por empresa por dia
   const ref = db.collection("sigiVoz").doc(t), hoje = new Date().toISOString().slice(0, 10);
   const c = (await ref.get()).data() || {}; const n = c.dia === hoje ? (c.n || 0) : 0;
@@ -100,10 +113,9 @@ exports.sigiVoz = onCall({ region: "southamerica-east1", secrets: [ELEVEN], memo
   await ref.set({ dia: hoje, n: n + 1 }, { merge: true });
   const key = ELEVEN.value(), H = { "xi-api-key": key };
   if (!vozId) { const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: H }); const j = await r.json(); const v = (j.voices || []).find(v => /thiago massei/i.test(v.name || "")); if (!v) throw new HttpsError("not-found", "Voz Thiago Massei não encontrada."); vozId = v.voice_id; }
-  if (!modeloId) { modeloId = "eleven_multilingual_v2"; try { const r = await fetch("https://api.elevenlabs.io/v1/models", { headers: H }); const M = await r.json(); const m = (Array.isArray(M) ? M : []).find(m => m.can_do_text_to_speech && /v4/i.test((m.model_id || "") + " " + (m.name || ""))); if (m) modeloId = m.model_id; } catch (e) {} }
-  const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + vozId + "?output_format=mp3_44100_64", { method: "POST", headers: Object.assign({ "Content-Type": "application/json", accept: "audio/mpeg" }, H), body: JSON.stringify({ text: texto, model_id: modeloId, voice_settings: { stability: 0.41, similarity_boost: 0.75 } }) });
+  const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + vozId + "?output_format=mp3_44100_128", { method: "POST", headers: Object.assign({ "Content-Type": "application/json", accept: "audio/mpeg" }, H), body: JSON.stringify({ text: texto, model_id: VOZ_MODELO, voice_settings: VOZ_AJUSTE }) });
   if (!r.ok) { logger.warn("sigiVoz ElevenLabs " + r.status + " " + (await r.text()).slice(0, 200)); throw new HttpsError("unavailable", "Voz indisponível agora."); }
   const buf = Buffer.from(await r.arrayBuffer());
   await arq.save(buf, { contentType: "audio/mpeg", resumable: false });
-  return { texto, audio: buf.toString("base64"), cache: false };
+  return { texto, audio: buf.toString("base64"), cache: false, versao: VOZ_VERSAO };
 });
