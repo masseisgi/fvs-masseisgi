@@ -541,20 +541,21 @@ textarea.input-f{resize:vertical;min-height:52px}
       <div class="card">
         <div class="section-hdr orange"><span>🔧</span><div><div class="section-hdr-title">Selecionar serviço</div><div class="section-hdr-sub">Escolha a categoria e o serviço a verificar</div></div></div>
         <div class="cat-cards" style="display:flex;gap:12px;margin-bottom:16px">
-          <div id="cat-card-saneamento" onclick="selectCategoria('saneamento')" style="flex:1;padding:22px 12px;border-radius:16px;border:2px solid #107DE0;background:linear-gradient(135deg,rgba(16,125,224,.18),rgba(16,125,224,.06));color:#6CB4FF;text-align:center;cursor:pointer;transition:all .2s;user-select:none">
+          <div id="cat-card-saneamento" onclick="selectCategoria('saneamento')" style="flex:1;padding:22px 12px;border-radius:16px;border:2px solid var(--border);background:var(--bg2);color:var(--text);text-align:center;cursor:pointer;transition:all .2s;user-select:none">
             <div style="font-size:2rem;line-height:1;margin-bottom:8px">🚰</div>
             <div style="font-weight:800;font-size:.9rem;letter-spacing:.02em">Saneamento</div>
             <div style="font-size:.66rem;opacity:.7;margin-top:3px"><span id="cnt-saneamento">44</span> serviços</div>
           </div>
-          <div id="cat-card-construcao" onclick="selectCategoria('construcao')" style="flex:1;padding:22px 12px;border-radius:16px;border:2px solid #64748B;background:linear-gradient(135deg,rgba(148,163,184,.18),rgba(148,163,184,.06));color:var(--text);text-align:center;cursor:pointer;transition:all .2s;user-select:none">
+          <div id="cat-card-construcao" onclick="selectCategoria('construcao')" style="flex:1;padding:22px 12px;border-radius:16px;border:2px solid var(--border);background:var(--bg2);color:var(--text);text-align:center;cursor:pointer;transition:all .2s;user-select:none">
             <div style="font-size:2rem;line-height:1;margin-bottom:8px">🏗️</div>
             <div style="font-weight:800;font-size:.9rem;letter-spacing:.02em">Construção civil</div>
             <div style="font-size:.66rem;opacity:.7;margin-top:3px"><span id="cnt-construcao">77</span> serviços</div>
           </div>
         </div>
-        <select class="ss-select" id="service-select" onchange="selectService(this.value)" style="display:none">
+        <select class="ss-select ss-hidden" id="service-select" onchange="selectService(this.value)" style="display:none">
           <option value="">— Escolha um serviço —</option>
         </select>
+        <div id="svc-picker"></div>
         <button type="button" class="ficha-nova" onclick="fichaNova()">+ Criar ficha da empresa</button>
       </div>
 
@@ -1769,31 +1770,16 @@ let fvsCategoriaAtual = null;
 
 function selectCategoria(cat){
   fvsCategoriaAtual = cat;
-  // Destaca o quadro escolhido (azul=saneamento, laranja=construção)
-  const cardS = document.getElementById("cat-card-saneamento");
-  const cardC = document.getElementById("cat-card-construcao");
-  if(cardS){
-    if(cat === "saneamento"){
-      cardS.style.boxShadow = "0 0 0 3px rgba(16,125,224,.4)";
-      cardS.style.transform = "scale(1.02)";
-      cardS.style.background = "linear-gradient(135deg,rgba(16,125,224,.32),rgba(16,125,224,.14))";
-    } else {
-      cardS.style.boxShadow = "none";
-      cardS.style.transform = "scale(1)";
-      cardS.style.background = "linear-gradient(135deg,rgba(16,125,224,.18),rgba(16,125,224,.06))";
-    }
-  }
-  if(cardC){
-    if(cat === "construcao"){
-      cardC.style.boxShadow = "0 0 0 3px rgba(148,163,184,.4)";
-      cardC.style.transform = "scale(1.02)";
-      cardC.style.background = "linear-gradient(135deg,rgba(148,163,184,.32),rgba(148,163,184,.14))";
-    } else {
-      cardC.style.boxShadow = "none";
-      cardC.style.transform = "scale(1)";
-      cardC.style.background = "linear-gradient(135deg,rgba(148,163,184,.18),rgba(148,163,184,.06))";
-    }
-  }
+  // Destaca o quadro escolhido com o degradê da marca; o outro fica neutro
+  [["saneamento","cat-card-saneamento"],["construcao","cat-card-construcao"]].forEach(([c,idc])=>{
+    const el=document.getElementById(idc); if(!el) return;
+    const on=(c===cat);
+    el.style.background = on ? "linear-gradient(135deg,#14CE8D,#107DE0)" : "var(--bg2)";
+    el.style.borderColor = on ? "transparent" : "var(--border)";
+    el.style.color = on ? "#fff" : "var(--text)";
+    el.style.boxShadow = on ? "0 8px 22px rgba(16,125,224,.28)" : "none";
+    el.style.transform = on ? "translateY(-1px)" : "none";
+  });
 
   // Popula o seletor só com os serviços da categoria
   const sel = document.getElementById("service-select");
@@ -1819,6 +1805,66 @@ function selectCategoria(cat){
     });
     sel.appendChild(og);
   });
+  svcPick.q=""; svcPick.grupo=""; svcPick.aberto=true;
+  renderSvcPicker();
+}
+
+// ===== Seletor de serviços (FVS): busca, recentes, etapas e lista em cartões =====
+const svcPick={q:"",grupo:"",aberto:true};
+function svcEsc(v){ return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function svcNorm(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase(); }
+function svcRecentes(){ try{ return JSON.parse(localStorage.getItem("mgi_svc_recentes")||"[]"); }catch(e){ return []; } }
+function svcRecenteAdd(id){ try{ const r=svcRecentes().filter(x=>x!==id); r.unshift(id); localStorage.setItem("mgi_svc_recentes",JSON.stringify(r.slice(0,6))); }catch(e){} }
+function svcRealce(nome,q){
+  const e=svcEsc(nome); if(!q) return e;
+  const n=svcNorm(nome), i=n.indexOf(svcNorm(q)); if(i<0) return e;
+  return svcEsc(nome.slice(0,i))+"<mark>"+svcEsc(nome.slice(i,i+q.length))+"</mark>"+svcEsc(nome.slice(i+q.length));
+}
+function svcEscolher(id){
+  const s=SERVICOS.find(x=>x.id===id); if(!s) return;
+  const cat=s.cat||"saneamento";
+  if(fvsCategoriaAtual!==cat) selectCategoria(cat);
+  const sel=document.getElementById("service-select"); if(sel) sel.value=id;
+  selectService(id);
+  try{ document.getElementById("fvs-info-card").scrollIntoView({behavior:"smooth",block:"start"}); }catch(e){}
+}
+function svcTrocar(){ svcPick.aberto=true; svcPick.q=""; renderSvcPicker(); setTimeout(()=>{ const i=document.getElementById("svc-busca"); if(i) i.focus(); },50); }
+function svcBuscar(v){ svcPick.q=v; renderSvcLista(); const x=document.getElementById("svc-limpar"); if(x) x.style.visibility=v?"visible":"hidden"; }
+function svcFiltroGrupo(g){ svcPick.grupo=(svcPick.grupo===g?"":g); renderSvcPicker(); }
+function renderSvcPicker(){
+  const box=document.getElementById("svc-picker"); if(!box) return;
+  const cur=state.currentService;
+  if(cur && !svcPick.aberto){
+    const cat=(cur.cat||"saneamento")==="construcao"?"Construção civil":"Saneamento";
+    box.innerHTML=`<div class="svc-atual"><div class="svc-atual-ic">✓</div><div class="svc-atual-tx"><div class="svc-atual-lb">Serviço selecionado</div><div class="svc-atual-nm">${svcEsc(cur.nome)}</div><div class="svc-atual-mt">${svcEsc(cat)} · ${svcEsc(cur.grupo||"Outros")} · ${(cur.itens||[]).length} itens</div></div><button type="button" class="svc-trocar" onclick="svcTrocar()">Trocar</button></div>`;
+    return;
+  }
+  if(!fvsCategoriaAtual){ box.innerHTML=""; return; }
+  const lista=SERVICOS.filter(s=>(s.cat||"saneamento")===fvsCategoriaAtual);
+  const grupos=[]; lista.forEach(s=>{ const g=s.grupo||"Outros"; if(!grupos.includes(g)) grupos.push(g); });
+  const rec=svcRecentes().map(id=>SERVICOS.find(s=>s.id===id)).filter(Boolean).slice(0,4);
+  box.innerHTML=`<div class="svc-pk">
+    <div class="svc-busca"><span class="svc-lupa">🔎</span><input id="svc-busca" type="search" autocomplete="off" placeholder="Buscar serviço (ex.: reaterro, PV, pavimento)" value="${svcEsc(svcPick.q)}" oninput="svcBuscar(this.value)"/><button type="button" id="svc-limpar" class="svc-limpar" style="visibility:${svcPick.q?"visible":"hidden"}" onclick="const i=document.getElementById('svc-busca');i.value='';svcBuscar('');i.focus()" aria-label="Limpar busca">✕</button></div>
+    ${rec.length?`<div class="svc-sec">Usados recentemente</div><div class="svc-chips">${rec.map(s=>`<button type="button" class="svc-chip svc-rec" onclick="svcEscolher('${svcEsc(s.id)}')">🕘 ${svcEsc(s.nome)}</button>`).join("")}</div>`:""}
+    <div class="svc-sec">Etapas</div>
+    <div class="svc-chips svc-etapas"><button type="button" class="svc-chip ${svcPick.grupo?"":"on"}" onclick="svcFiltroGrupo('')">Todas</button>${grupos.map(g=>`<button type="button" class="svc-chip ${svcPick.grupo===g?"on":""}" onclick="svcFiltroGrupo(this.dataset.g)" data-g="${svcEsc(g)}">${svcEsc(g)} <span>${lista.filter(s=>(s.grupo||"Outros")===g).length}</span></button>`).join("")}</div>
+    <div id="svc-lista" class="svc-lista"></div></div>`;
+  renderSvcLista();
+}
+function renderSvcLista(){
+  const el=document.getElementById("svc-lista"); if(!el) return;
+  const q=svcPick.q.trim(), nq=svcNorm(q);
+  let lista;
+  if(nq){
+    const termos=nq.split(/\s+/).filter(Boolean);
+    lista=SERVICOS.filter(s=>{ const t=svcNorm(s.nome+" "+(s.grupo||"")+" "+(s.normas||[]).join(" ")); return termos.every(w=>t.includes(w)); });
+  } else {
+    lista=SERVICOS.filter(s=>(s.cat||"saneamento")===fvsCategoriaAtual && (!svcPick.grupo || (s.grupo||"Outros")===svcPick.grupo));
+  }
+  if(!lista.length){ el.innerHTML=`<div class="svc-vazio">Nenhum serviço encontrado para “${svcEsc(q)}”.<br><button type="button" class="svc-trocar" style="margin-top:10px" onclick="fichaNova()">+ Criar ficha da empresa</button></div>`; return; }
+  const grupos={}; lista.forEach(s=>{ const g=(nq?((s.cat||"saneamento")==="construcao"?"Construção civil · ":"Saneamento · "):"")+(s.grupo||"Outros"); (grupos[g]=grupos[g]||[]).push(s); });
+  const cur=state.currentService&&state.currentService.id;
+  el.innerHTML=(nq?`<div class="svc-res">${lista.length} ${lista.length===1?"serviço encontrado":"serviços encontrados"}</div>`:"")+Object.keys(grupos).map(g=>`<div class="svc-grp">${svcEsc(g)}</div>`+grupos[g].map(s=>`<button type="button" class="svc-item ${s.id===cur?"on":""}" onclick="svcEscolher('${svcEsc(s.id)}')"><span class="svc-dot ${s.custom?"emp":""}"></span><span class="svc-nm">${svcRealce(s.nome,q)}${s.custom?' <em class="svc-tag">empresa</em>':""}</span><span class="svc-n">${(s.itens||[]).length} itens</span><span class="svc-seta">›</span></button>`).join("")).join("");
 }
 
 function selectService(id){
@@ -1832,9 +1878,11 @@ function selectService(id){
       <div style="font-weight:700;color:var(--orange);font-size:1rem">Nenhum serviço selecionado</div>
       <div style="color:var(--muted);font-size:.8rem;margin-top:6px">Escolha um serviço no seletor acima para iniciar a FVS.</div></div>`;
     updateProgress();
+    svcPick.aberto=true; try{ renderSvcPicker(); }catch(e){}
     return;
   }
   state.currentService=SERVICOS.find(s=>s.id===id);
+  svcPick.aberto=false; svcRecenteAdd(id); try{ renderSvcPicker(); }catch(e){}
   document.getElementById("fvs-info-card").style.display="block";
   document.getElementById("fvs-counters").style.display="flex";
   document.getElementById("fvs-data").value=state.fvsInfo.data;
@@ -3625,6 +3673,7 @@ function carregarFVS(id){
   state.fvsExpandedAC = {};
   const sel = document.getElementById("service-select");
   if(sel) sel.value = svc.id;
+  svcPick.aberto=false; try{ renderSvcPicker(); }catch(e){}
   document.getElementById("fvs-info-card").style.display = "block";
   document.getElementById("fvs-counters").style.display = "flex";
   ["obra","resp","funcao","data","trecho"].forEach(k=>{
@@ -5741,6 +5790,45 @@ html.light .logo-img{box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .exec-box{margin-top:8px;background:rgba(59,155,255,.07);border-left:3px solid var(--cyan);border-radius:0 8px 8px 0;padding:8px 10px;font-size:.84rem;color:var(--text);line-height:1.4}
 .exec-box b{font-size:.72rem;color:var(--cyan)}
 .ss-select{width:100%;margin-top:14px;font:16px Barlow,Arial,sans-serif;padding:12px 13px;border-radius:12px;background:var(--bg);color:var(--text);border:1px solid var(--border)}
+.ss-hidden{display:none!important}
+.svc-pk{margin-top:14px}
+.svc-busca{position:relative;display:flex;align-items:center;background:var(--bg2);border:1.5px solid var(--border);border-radius:14px;padding:0 10px 0 12px;transition:border-color .15s,box-shadow .15s}
+.svc-busca:focus-within{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(59,155,255,.18)}
+.svc-lupa{font-size:1rem;opacity:.7}
+.svc-busca input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:16px Barlow,Arial,sans-serif;padding:13px 10px}
+.svc-busca input::-webkit-search-cancel-button{display:none}
+.svc-limpar{background:var(--faint);border:0;color:var(--muted);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:.8rem}
+.svc-sec{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 2px 7px}
+.svc-chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.svc-chips::-webkit-scrollbar{display:none}
+.svc-chip{flex:0 0 auto;white-space:nowrap;background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:8px 13px;font:600 .82rem Barlow,Arial,sans-serif;cursor:pointer}
+.svc-chip span{display:inline-block;margin-left:4px;font-size:.7rem;color:var(--muted);background:var(--faint);border-radius:999px;padding:1px 7px}
+.svc-chip.on{background:linear-gradient(135deg,#14CE8D,#107DE0);border-color:transparent;color:#fff}
+.svc-chip.on span{background:rgba(255,255,255,.22);color:#fff}
+.svc-rec{max-width:78vw;overflow:hidden;text-overflow:ellipsis;border-style:dashed}
+.svc-lista{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.svc-grp{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:10px 2px 2px;display:flex;align-items:center;gap:8px}
+.svc-grp::after{content:"";flex:1;height:1px;background:var(--border2)}
+.svc-res{font-size:.8rem;color:var(--muted);margin:2px 2px 0}
+.svc-item{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:13px 12px;cursor:pointer;color:var(--text);font:600 .95rem/1.3 Barlow,Arial,sans-serif;transition:transform .1s,border-color .15s,background .15s}
+.svc-item:active{transform:scale(.99)}
+.svc-item:hover{border-color:var(--cyan)}
+.svc-item.on{border-color:var(--green);background:rgba(20,206,141,.08)}
+.svc-dot{flex:0 0 9px;height:9px;border-radius:50%;background:linear-gradient(135deg,#14CE8D,#107DE0)}
+.svc-dot.emp{background:var(--yellow)}
+.svc-nm{flex:1;min-width:0}
+.svc-nm mark{background:rgba(20,206,141,.25);color:inherit;border-radius:3px;padding:0 1px}
+.svc-tag{font-style:normal;font-size:.66rem;font-weight:700;color:var(--yellow);border:1px solid var(--yellow);border-radius:999px;padding:0 6px;margin-left:4px}
+.svc-n{flex:0 0 auto;font-size:.72rem;font-weight:600;color:var(--muted);background:var(--faint);border-radius:999px;padding:3px 8px}
+.svc-seta{flex:0 0 auto;font-size:1.3rem;color:var(--muted);line-height:1}
+.svc-vazio{text-align:center;color:var(--muted);font-size:.86rem;padding:22px 10px;border:1px dashed var(--border);border-radius:14px}
+.svc-atual{display:flex;align-items:center;gap:12px;margin-top:14px;padding:13px 12px;border-radius:16px;background:linear-gradient(135deg,rgba(20,206,141,.14),rgba(16,125,224,.10));border:1px solid rgba(20,206,141,.45)}
+.svc-atual-ic{flex:0 0 34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff;font-weight:800}
+.svc-atual-tx{flex:1;min-width:0}
+.svc-atual-lb{font-size:.66rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--green)}
+.svc-atual-nm{font-weight:700;font-size:1rem;color:var(--text);line-height:1.25;margin-top:1px}
+.svc-atual-mt{font-size:.74rem;color:var(--muted);margin-top:2px}
+.svc-trocar{flex:0 0 auto;background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:8px 14px;font:700 .8rem Barlow,Arial,sans-serif;cursor:pointer}
 .hdr-sync{display:block;font-size:.7rem;color:var(--muted);margin-top:1px;white-space:nowrap}
 /* ===== Início / painel ===== */
 #module-inicio h1{font-size:1.3rem;font-weight:700;margin:0;color:var(--text)}
@@ -7350,6 +7438,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v106: novo seletor de serviços da FVS (busca, recentes, etapas e lista em cartões)
 // MGI PRO · v105: PET dos serviços de vala e pavimento atualizado pela IR-01/2018 e PET das fichas Recebimento do Pavimento e ATO
 // MGI PRO · v104: vala e pavimento pela PMSP IR-01/2018 (100% PN, CBR > 12%, régua de 3 m ≤ 5 mm, largura de recomposição, laudo CCO); novas fichas Recebimento do Pavimento e ATO fotográfico com PDF; aviso da vistoria de 90 dias
 // MGI PRO · v103: Sigi com mais 10 momentos: NC fechada, fim do teste grátis, cota de IA acabando, marcos de inspeções, diário do dia em branco, resumo da sexta, fotos paradas, "olha quem voltou", datas especiais e frases ao tocar nele
