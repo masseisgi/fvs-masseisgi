@@ -1219,6 +1219,61 @@ const SERVICOS = [
   );
 })();
 
+// ===== v104: FVS de vala e pavimento alinhadas à PMSP IR-01/2018 (vale sempre o mais rigoroso entre IR-01, NTS e projeto) =====
+(function(){
+  const S=id=>SERVICOS.find(s=>s.id===id);
+  const I=(t,m,tol,exec)=>({t,m,tol,exec});
+  const N=(s,arr)=>{ if(!s) return; s.normas=Array.from(new Set([...(s.normas||[]),...arr])); };
+  const set=(s,k,o)=>{ if(s&&s.itens[k]) Object.assign(s.itens[k],o); };
+  // Reaterro compactado com controle tecnológico
+  let s=S("pv15"); if(s){ N(s,["PMSP IR-01/2018"]);
+    set(s,1,{tol:"Camadas de 15 a 30 cm de material solto, conforme a energia do compactador (sapo ou rolo pé de carneiro), e no máximo 20 cm pela NBR 12266/NTS: vale o menor (IR-01/2018)"});
+    set(s,3,{tol:"Grau de compactação ≥ 100% do Proctor Normal sob a via (PMSP IR-01/2018) e ≥ 95% sob o passeio (ETRPCM 4.4.2); vale o maior entre projeto, prefeitura e Sabesp"});
+    s.itens.push(
+      I("CBR do reforço do subleito","Conferir o CBR do material do reforço pelo laudo.","Reforço do subleito com CBR > 12%, compactado a 100% do Proctor Normal (PMSP IR-01/2018)","Usar jazida ou depósito com CBR comprovado; avaliar melhoria com cerca de 3% de cimento em peso se o solo não atingir."),
+      I("Umidade excessiva","Conferir a umidade do material antes de lançar.","Material com umidade excessiva substituído por solo na umidade ótima, ou tratado com cimento, cal ou pó de pedra (IR-01/2018)","Manter o material coberto no canteiro ou na jazida; não lançar solo encharcado."),
+      I("Ensaio de compactação válido","Conferir como o grau de compactação foi medido.","Grau de compactação medido por densidade in situ (frasco de areia NBR 7185 ou densímetro) com laudo de laboratório; o DCP não mede compactação e só complementa o controle (IR-01/2018)","Programar o ensaio por camada com a empresa de controle tecnológico.")); }
+  // Controle tecnológico
+  s=S("pv28"); if(s){ N(s,["PMSP IR-01/2018"]);
+    set(s,2,{tol:"Grau de compactação ≥ 100% do Proctor Normal sob a via (PMSP IR-01/2018) e ≥ 95% sob o passeio"});
+    s.itens.push(I("Laudo de conclusão (CCO)","Conferir o laudo de conclusão e recebimento.","Laudo com nome da empresa tecnologista, responsáveis técnicos da tecnologista e da contratada, planilhas de resultados dos ensaios, croqui com os locais ensaiados e conclusão de atendimento à IR-01/2018","Pedir o laudo à tecnologista ao fim de cada trecho e anexar ao ATO.")); }
+  // Base e sub-base
+  s=S("pv29"); if(s){
+    s.itens.push(
+      I("Reforço do subleito (IR-01)","Conferir material e compactação do reforço.","Material selecionado com CBR > 12%, compactado a 100% do Proctor Normal; não reaproveitar o solo da escavação no reforço (PMSP IR-01/2018)","Conferir o laudo de CBR e o ensaio de densidade de cada camada."),
+      I("Material da base (IR-01)","Conferir o tipo de base executada.","Base em brita graduada simples, concreto magro ou fresado reciclado com espuma de asfalto (PMSP IR-01/2018), respeitando o tipo de via da NTS 372","Conferir a nota fiscal ou a origem do material.")); }
+  // Pavimento asfáltico
+  s=S("pv30"); if(s){
+    s.itens.push(
+      I("Régua de 3 m (regularidade)","Medir com régua de 3 m transversal à vala.","Régua de 3,0 m transversal ao eixo da vala, apoiada no pavimento existente e na superfície acabada: afastamento ≤ 5 mm na borda ou no meio; fora disso, demolir e refazer a capa (PMSP IR-01/2018)","Medir em pontos com imperfeição visível e fotografar a régua com a trena (foto geral e de detalhe)."),
+      I("Largura da recomposição","Medir a largura recomposta.","Vala longitudinal: faixa de rolamento inteira, com no mínimo 3,0 m; vala pontual: faixa a recapear ≥ 60 cm; camada intermediária 10 cm mais larga que a vala (PMSP IR-01/2018)","Marcar a área retangular antes do corte e conferir com trena."),
+      I("Controle do CBUQ","Conferir o laudo da massa.","Teor de betume, granulometria e densidade conforme o laudo da usina ou do laboratório; temperatura medida na usina e na aplicação (IR-01/2018)","Anexar o ticket da usina e o laudo do lote."),
+      I("Sinalização viária recomposta","Conferir a sinalização horizontal após a capa.","Sinalização horizontal e vertical recomposta igual à existente antes da obra","Fotografar a sinalização recomposta para o ATO.")); }
+  // Novas fichas
+  SERVICOS.push(
+    { id:"pv53", cat:"saneamento", grupo:"Pavimentação", nome:"Recebimento do Pavimento (IR-01/2018)", normas:["PMSP IR-01/2018","NTS 372"], itens:[
+      I("Régua de 3 m","Medir com régua de 3 m transversal ao eixo da vala.","Afastamento ≤ 5 mm entre a régua e a superfície, na borda ou no meio; fora disso, demolir e refazer a capa (PMSP IR-01/2018)","Apoiar a régua no pavimento existente dos dois lados e fotografar com a trena visível."),
+      I("Largura recomposta","Conferir a largura da recomposição.","Vala longitudinal: faixa de rolamento inteira, mínimo 3,0 m; vala pontual: faixa a recapear ≥ 60 cm (PMSP IR-01/2018)","Medir com trena e registrar no croqui."),
+      I("Acabamento e drenagem","Conferir afundamentos e acúmulo de água.","Sem afundamento, trinca, desnível ou empoçamento; emendas seladas e contínuas com o pavimento existente","Jogar água ou observar após chuva nos pontos suspeitos."),
+      I("Espessura e laudos","Conferir espessura e laudos de controle.","Espessuras de projeto/NTS 372 e laudos de compactação (100% PN) e do CBUQ entregues","Conferir os laudos antes de assinar o recebimento."),
+      I("Sinalização e limpeza","Conferir sinalização recomposta e limpeza.","Sinalização viária recomposta e área limpa, sem sobras de material","Retirar entulho e fotografar o local liberado."),
+      I("Laudo de conclusão (CCO)","Conferir o laudo de conclusão e recebimento.","Laudo com empresa tecnologista, responsáveis técnicos, planilhas de ensaios, croqui com os locais ensaiados e conclusão de atendimento à IR-01/2018","Anexar o laudo ao ATO."),
+      I("ATO fotográfico","Conferir se o ATO de pavimento foi preenchido.","FVS \"ATO – Aviso de Término de Obra (fotos)\" completa, com todas as fotos de antes, durante e depois","Preencher a ficha do ATO no app antes de enviar à fiscalização."),
+      I("Vistoria de 90 dias","Agendar a vistoria pós-obra.","Vistoria do pavimento 90 dias após a conclusão (contrato de concessão Sabesp / Fator Q da ARSESP); o app avisa na data","Ao salvar esta ficha, o app agenda o aviso; refazer o que tiver afundado.")] },
+    { id:"pv54", cat:"saneamento", grupo:"Pavimentação", nome:"ATO – Aviso de Término de Obra (fotos)", normas:["PMSP IR-01/2018","Roteiro Sabesp de ATO"], ato:true, _sstma:true, itens:[
+      I("1. Croqui","Foto ou imagem do croqui da rede e da vala.","Croqui com a localização da rede e da vala, com medidas","Fotografar o croqui da frente ou anexar a imagem do projeto."),
+      I("2. Identificação do local","Foto da placa do logradouro e do número do imóvel.","Placa com o nome da rua e a soleira com o número do imóvel; foto com data, hora e coordenadas de 5 casas decimais","Enquadrar a placa e o número na mesma foto, sempre que possível."),
+      I("3. Antes do início","Foto do pavimento antes da obra.","Foto ampla mostrando a rua e o pavimento no local exato da intervenção","Marcar a posição: a foto do depois deve ser tirada do mesmo ponto."),
+      I("4. Durante: escavação e reaterro","Foto da vala, do reaterro e da compactação.","Fotos que mostram o serviço sendo executado (vala, envoltória, reaterro em camadas, compactação)","Fotografar cada etapa com a área e o entorno visíveis."),
+      I("5. Durante: base e capa","Foto da base e da aplicação do CBUQ.","Fotos da base compactada, da pintura de ligação e da aplicação da massa","Mostrar o serviço, não só o local."),
+      I("6. Depois da conclusão","Foto do pavimento pronto.","Foto ampla do pavimento concluído, do mesmo ponto da foto de antes","Mostrar a área recomposta e o entorno, com os imóveis."),
+      I("7. Régua: foto geral","Foto da régua de 3 m sobre o pavimento.","Régua de 3 m transversal à vala, apoiada no pavimento existente, visível na foto geral","Posicionar a régua no meio da recomposição."),
+      I("8. Régua: foto de detalhe","Foto de detalhe do afastamento com a trena.","Trena visível mostrando afastamento ≤ 5 mm entre a régua e o pavimento","Aproximar até a escala da trena ficar legível."),
+      I("9. Sinalização recomposta","Foto da sinalização refeita.","Sinalização horizontal e vertical recomposta","Fotografar faixas e placas recompostas no trecho.")] }
+  );
+})();
+
+
 
 
 // ───────────── SST e meio ambiente integrados em cada FVS ─────────────
@@ -5210,7 +5265,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=103; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=104; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -5227,6 +5282,51 @@ if ('serviceWorker' in navigator) {
   window.addEventListener("load",function(){ rotulo(); setTimeout(function(){ checar(false); },4000); });
   setInterval(function(){ if(!document.hidden) checar(false); },5*60*1000);
   try{ if(navigator.serviceWorker){ navigator.serviceWorker.getRegistration().then(function(g){ if(g) g.update(); }).catch(function(){}); } }catch(e){}
+})();
+</script>
+
+<script>
+// ===== v104: ATO fotográfico (IR-01/2018), foto obrigatória por passo, PDF do ATO e aviso da vistoria de 90 dias =====
+(function(){
+  function E(x){ return String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function fotosDe(k){ var f=(state.fvsFotos||{})[k]; return Array.isArray(f)?f.filter(function(x){ return typeof x==="string"&&x; }):[]; }
+  // foto obrigatória em cada passo do ATO
+  if(typeof setRespFVS==="function"){ var _sr=setRespFVS; window.setRespFVS=setRespFVS=function(idx,val){
+    try{ var s=state.currentService; if(s&&s.ato&&val==="C"&&!fotosDe(getFVSKey(idx)).length){ alert("Tire a foto deste passo antes de marcar Conforme.\n\n"+(s.itens[idx]||{}).tol); return; } }catch(e){}
+    return _sr.apply(this,arguments); }; }
+  // roteiro no topo da ficha do ATO
+  if(typeof renderFVSService==="function"){ var _rf=renderFVSService; window.renderFVSService=renderFVSService=function(){ var r=_rf.apply(this,arguments);
+    try{ var s=state.currentService, h=document.getElementById("fvs-service-header"); if(s&&s.ato&&h&&!h.querySelector(".ato-guia")){ var d=document.createElement("div"); d.className="ato-guia";
+      d.style.cssText="margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(16,125,224,.10);border:1px solid rgba(16,125,224,.35);font-size:.86rem;line-height:1.5";
+      d.innerHTML='<b>📸 Roteiro do ATO (IR-01/2018)</b><br>Siga os passos na ordem e tire a foto de cada um. As fotos de <b>antes</b> e <b>depois</b> devem ser do mesmo ponto; na <b>régua</b>, a trena precisa aparecer. O carimbo da foto já leva data, hora e coordenadas com 5 casas decimais.<div style="margin-top:8px"><button type="button" class="btn" style="padding:8px 12px;border-radius:10px;border:0;background:linear-gradient(90deg,#14CE8D,#107DE0);color:#fff;font-weight:700" onclick="mgiAtoPDF()">📄 Gerar ATO em PDF</button></div>';
+      h.appendChild(d); } }catch(e){}
+    return r; }; }
+  // PDF do ATO
+  window.mgiAtoPDF=function(){
+    var s=state.currentService; if(!s||!s.ato){ alert("Abra a ficha do ATO para gerar o PDF."); return; }
+    var info=state.fvsInfo||{}, emp=state.empresaCfg||{}, obra=(state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{};
+    var falt=[], passos=s.itens.map(function(it,idx){ if(it.dim) return ""; var k=getFVSKey(idx), f=fotosDe(k), obs=(state.fvsObservacoes||{})[k]||""; if(!f.length) falt.push(it.t);
+      return '<section class="p"><h3>'+E(it.t)+'</h3><div class="o">'+E(it.tol)+'</div>'+(f.length?'<div class="g">'+f.map(function(x){ return '<img src="'+x+'">'; }).join("")+'</div>':'<div class="sem">Sem foto neste passo</div>')+(obs?'<div class="ob">'+E(obs)+'</div>':'')+'</section>'; }).join("");
+    if(falt.length&&!confirm("Faltam fotos em: "+falt.join(", ")+".\n\nGerar o PDF assim mesmo?")) return;
+    var css='body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:0}@page{size:A4;margin:12mm}header{display:flex;gap:14px;align-items:center;border-bottom:3px solid #107DE0;padding-bottom:8px;margin-bottom:10px}header img{max-height:48px;max-width:150px}h1{font-size:18pt;margin:0}h2{font-size:10.5pt;margin:2px 0 0;color:#475569;font-weight:normal}.dados{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}.dados div{background:#f1f5f9;border-radius:8px;padding:6px 8px;font-size:8.5pt}.dados b{display:block;color:#64748b;font-size:7pt;text-transform:uppercase;letter-spacing:.04em}.p{break-inside:avoid;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin:0 0 8px}.p h3{margin:0 0 2px;font-size:11pt;color:#107DE0}.o{font-size:8.5pt;color:#475569;margin-bottom:6px}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px}.g img{width:100%;max-height:85mm;object-fit:cover;border-radius:6px}.sem{font-size:9pt;color:#b91c1c;font-weight:bold}.ob{font-size:8.5pt;margin-top:4px}.ass{display:flex;gap:30px;margin-top:18px;break-inside:avoid}.ass div{flex:1;border-top:1px solid #0f172a;padding-top:4px;font-size:8.5pt;text-align:center}';
+    var sig=(state.signatures||{}).fvs_responsavel;
+    var html='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>ATO – '+E(info.trecho||obra.nome||"")+'</title><style>'+css+'</style></head><body>'+
+      '<header>'+(emp.logo?'<img src="'+emp.logo+'">':'')+'<div><h1>ATO – Aviso de Término de Obra</h1><h2>Registro fotográfico da reposição de pavimento · PMSP IR-01/2018</h2></div></header>'+
+      '<div class="dados"><div><b>Empresa</b>'+E(emp.razao||emp.nome||"")+'</div><div><b>Obra</b>'+E(info.obra||obra.nome||"")+'</div><div><b>Local / trecho</b>'+E(info.trecho||"")+'</div><div><b>Data</b>'+E(info.data?String(info.data).split("-").reverse().join("/"):new Date().toLocaleDateString("pt-BR"))+'</div></div>'+
+      passos+'<div class="ass"><div>'+(sig?'<img src="'+sig+'" style="max-height:48px"><br>':'')+E(info.resp||"Responsável técnico")+'<br>Responsável técnico</div><div><br><br>Fiscalização</div></div></body></html>';
+    abrirJanelaPDF(html); };
+  // aviso da vistoria de 90 dias após o recebimento do pavimento
+  function vistorias(){ try{ var rmv=state.removidos||{}, hoje=Date.now(), dia=864e5;
+    (state.fvsSalvas||[]).forEach(function(f){ if(!f||rmv[f.id]||f.serviceId!=="pv53") return; var base=Date.parse((f.info&&f.info.data)||f.savedAt)||0; if(!base) return;
+      var vence=base+90*dia, falta=Math.ceil((vence-hoje)/dia), chave="mgi_v90_"+f.id+"_"+(falta<=0?"hoje":"7d"); if(falta>7) return;
+      try{ if(localStorage.getItem(chave)) return; localStorage.setItem(chave,"1"); }catch(e){}
+      var onde=(f.info&&f.info.trecho)||f.obraNome||"pavimento recomposto";
+      var txt=falta<=0?"<b>Vistoria de 90 dias</b> do pavimento em "+E(onde)+" já venceu. Confira afundamentos e trincas e registre a vistoria.":"<b>Vistoria de 90 dias</b> do pavimento em "+E(onde)+" vence em "+falta+" dia"+(falta>1?"s":"")+".";
+      var sigiOn=false; try{ sigiOn=!!(window.mgiSigi&&mgiSigi.fala&&(!mgiSigi.ligado||mgiSigi.ligado())); }catch(e){}
+      if(sigiOn) mgiSigi.fala({pose:"relogio",texto:txt,fila:true,dur:15000});
+      else { var b=document.createElement("div"); b.style.cssText="position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:99998;background:#0f172a;color:#fff;border-radius:12px;padding:12px 40px 12px 14px;font:500 14px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)"; b.innerHTML="🕓 "+txt+'<button type="button" style="position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:18px">✕</button>'; b.querySelector("button").onclick=function(){ b.remove(); }; document.body.appendChild(b); setTimeout(function(){ b.remove(); },20000); } }); }catch(e){} }
+  window.mgiVistorias90=vistorias;
+  setTimeout(vistorias,9000); document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(vistorias,3000); });
 })();
 </script>
 <!-- ===== RODAPÉ MGI ===== -->
@@ -7230,6 +7330,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v104: vala e pavimento pela PMSP IR-01/2018 (100% PN, CBR > 12%, régua de 3 m ≤ 5 mm, largura de recomposição, laudo CCO); novas fichas Recebimento do Pavimento e ATO fotográfico com PDF; aviso da vistoria de 90 dias
 // MGI PRO · v103: Sigi com mais 10 momentos: NC fechada, fim do teste grátis, cota de IA acabando, marcos de inspeções, diário do dia em branco, resumo da sexta, fotos paradas, "olha quem voltou", datas especiais e frases ao tocar nele
 // MGI PRO · v102: voz do Sigi mais leve e descontraída na saudação (ajuste novo da voz do Thiago, frases no tom da apresentação, nomes em caixa alta sem soletrar); falas antigas geradas de novo (só guarda no aparelho a fala da voz nova)
 // MGI PRO · v101: fim da gravação dupla; as listas saem do documento principal (avisos, resumo mensal e painel já leem os registros)

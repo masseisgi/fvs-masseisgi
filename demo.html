@@ -1279,6 +1279,61 @@ const SERVICOS = [
   );
 })();
 
+// ===== v104: FVS de vala e pavimento alinhadas à PMSP IR-01/2018 (vale sempre o mais rigoroso entre IR-01, NTS e projeto) =====
+(function(){
+  const S=id=>SERVICOS.find(s=>s.id===id);
+  const I=(t,m,tol,exec)=>({t,m,tol,exec});
+  const N=(s,arr)=>{ if(!s) return; s.normas=Array.from(new Set([...(s.normas||[]),...arr])); };
+  const set=(s,k,o)=>{ if(s&&s.itens[k]) Object.assign(s.itens[k],o); };
+  // Reaterro compactado com controle tecnológico
+  let s=S("pv15"); if(s){ N(s,["PMSP IR-01/2018"]);
+    set(s,1,{tol:"Camadas de 15 a 30 cm de material solto, conforme a energia do compactador (sapo ou rolo pé de carneiro), e no máximo 20 cm pela NBR 12266/NTS: vale o menor (IR-01/2018)"});
+    set(s,3,{tol:"Grau de compactação ≥ 100% do Proctor Normal sob a via (PMSP IR-01/2018) e ≥ 95% sob o passeio (ETRPCM 4.4.2); vale o maior entre projeto, prefeitura e Sabesp"});
+    s.itens.push(
+      I("CBR do reforço do subleito","Conferir o CBR do material do reforço pelo laudo.","Reforço do subleito com CBR > 12%, compactado a 100% do Proctor Normal (PMSP IR-01/2018)","Usar jazida ou depósito com CBR comprovado; avaliar melhoria com cerca de 3% de cimento em peso se o solo não atingir."),
+      I("Umidade excessiva","Conferir a umidade do material antes de lançar.","Material com umidade excessiva substituído por solo na umidade ótima, ou tratado com cimento, cal ou pó de pedra (IR-01/2018)","Manter o material coberto no canteiro ou na jazida; não lançar solo encharcado."),
+      I("Ensaio de compactação válido","Conferir como o grau de compactação foi medido.","Grau de compactação medido por densidade in situ (frasco de areia NBR 7185 ou densímetro) com laudo de laboratório; o DCP não mede compactação e só complementa o controle (IR-01/2018)","Programar o ensaio por camada com a empresa de controle tecnológico.")); }
+  // Controle tecnológico
+  s=S("pv28"); if(s){ N(s,["PMSP IR-01/2018"]);
+    set(s,2,{tol:"Grau de compactação ≥ 100% do Proctor Normal sob a via (PMSP IR-01/2018) e ≥ 95% sob o passeio"});
+    s.itens.push(I("Laudo de conclusão (CCO)","Conferir o laudo de conclusão e recebimento.","Laudo com nome da empresa tecnologista, responsáveis técnicos da tecnologista e da contratada, planilhas de resultados dos ensaios, croqui com os locais ensaiados e conclusão de atendimento à IR-01/2018","Pedir o laudo à tecnologista ao fim de cada trecho e anexar ao ATO.")); }
+  // Base e sub-base
+  s=S("pv29"); if(s){
+    s.itens.push(
+      I("Reforço do subleito (IR-01)","Conferir material e compactação do reforço.","Material selecionado com CBR > 12%, compactado a 100% do Proctor Normal; não reaproveitar o solo da escavação no reforço (PMSP IR-01/2018)","Conferir o laudo de CBR e o ensaio de densidade de cada camada."),
+      I("Material da base (IR-01)","Conferir o tipo de base executada.","Base em brita graduada simples, concreto magro ou fresado reciclado com espuma de asfalto (PMSP IR-01/2018), respeitando o tipo de via da NTS 372","Conferir a nota fiscal ou a origem do material.")); }
+  // Pavimento asfáltico
+  s=S("pv30"); if(s){
+    s.itens.push(
+      I("Régua de 3 m (regularidade)","Medir com régua de 3 m transversal à vala.","Régua de 3,0 m transversal ao eixo da vala, apoiada no pavimento existente e na superfície acabada: afastamento ≤ 5 mm na borda ou no meio; fora disso, demolir e refazer a capa (PMSP IR-01/2018)","Medir em pontos com imperfeição visível e fotografar a régua com a trena (foto geral e de detalhe)."),
+      I("Largura da recomposição","Medir a largura recomposta.","Vala longitudinal: faixa de rolamento inteira, com no mínimo 3,0 m; vala pontual: faixa a recapear ≥ 60 cm; camada intermediária 10 cm mais larga que a vala (PMSP IR-01/2018)","Marcar a área retangular antes do corte e conferir com trena."),
+      I("Controle do CBUQ","Conferir o laudo da massa.","Teor de betume, granulometria e densidade conforme o laudo da usina ou do laboratório; temperatura medida na usina e na aplicação (IR-01/2018)","Anexar o ticket da usina e o laudo do lote."),
+      I("Sinalização viária recomposta","Conferir a sinalização horizontal após a capa.","Sinalização horizontal e vertical recomposta igual à existente antes da obra","Fotografar a sinalização recomposta para o ATO.")); }
+  // Novas fichas
+  SERVICOS.push(
+    { id:"pv53", cat:"saneamento", grupo:"Pavimentação", nome:"Recebimento do Pavimento (IR-01/2018)", normas:["PMSP IR-01/2018","NTS 372"], itens:[
+      I("Régua de 3 m","Medir com régua de 3 m transversal ao eixo da vala.","Afastamento ≤ 5 mm entre a régua e a superfície, na borda ou no meio; fora disso, demolir e refazer a capa (PMSP IR-01/2018)","Apoiar a régua no pavimento existente dos dois lados e fotografar com a trena visível."),
+      I("Largura recomposta","Conferir a largura da recomposição.","Vala longitudinal: faixa de rolamento inteira, mínimo 3,0 m; vala pontual: faixa a recapear ≥ 60 cm (PMSP IR-01/2018)","Medir com trena e registrar no croqui."),
+      I("Acabamento e drenagem","Conferir afundamentos e acúmulo de água.","Sem afundamento, trinca, desnível ou empoçamento; emendas seladas e contínuas com o pavimento existente","Jogar água ou observar após chuva nos pontos suspeitos."),
+      I("Espessura e laudos","Conferir espessura e laudos de controle.","Espessuras de projeto/NTS 372 e laudos de compactação (100% PN) e do CBUQ entregues","Conferir os laudos antes de assinar o recebimento."),
+      I("Sinalização e limpeza","Conferir sinalização recomposta e limpeza.","Sinalização viária recomposta e área limpa, sem sobras de material","Retirar entulho e fotografar o local liberado."),
+      I("Laudo de conclusão (CCO)","Conferir o laudo de conclusão e recebimento.","Laudo com empresa tecnologista, responsáveis técnicos, planilhas de ensaios, croqui com os locais ensaiados e conclusão de atendimento à IR-01/2018","Anexar o laudo ao ATO."),
+      I("ATO fotográfico","Conferir se o ATO de pavimento foi preenchido.","FVS \"ATO – Aviso de Término de Obra (fotos)\" completa, com todas as fotos de antes, durante e depois","Preencher a ficha do ATO no app antes de enviar à fiscalização."),
+      I("Vistoria de 90 dias","Agendar a vistoria pós-obra.","Vistoria do pavimento 90 dias após a conclusão (contrato de concessão Sabesp / Fator Q da ARSESP); o app avisa na data","Ao salvar esta ficha, o app agenda o aviso; refazer o que tiver afundado.")] },
+    { id:"pv54", cat:"saneamento", grupo:"Pavimentação", nome:"ATO – Aviso de Término de Obra (fotos)", normas:["PMSP IR-01/2018","Roteiro Sabesp de ATO"], ato:true, _sstma:true, itens:[
+      I("1. Croqui","Foto ou imagem do croqui da rede e da vala.","Croqui com a localização da rede e da vala, com medidas","Fotografar o croqui da frente ou anexar a imagem do projeto."),
+      I("2. Identificação do local","Foto da placa do logradouro e do número do imóvel.","Placa com o nome da rua e a soleira com o número do imóvel; foto com data, hora e coordenadas de 5 casas decimais","Enquadrar a placa e o número na mesma foto, sempre que possível."),
+      I("3. Antes do início","Foto do pavimento antes da obra.","Foto ampla mostrando a rua e o pavimento no local exato da intervenção","Marcar a posição: a foto do depois deve ser tirada do mesmo ponto."),
+      I("4. Durante: escavação e reaterro","Foto da vala, do reaterro e da compactação.","Fotos que mostram o serviço sendo executado (vala, envoltória, reaterro em camadas, compactação)","Fotografar cada etapa com a área e o entorno visíveis."),
+      I("5. Durante: base e capa","Foto da base e da aplicação do CBUQ.","Fotos da base compactada, da pintura de ligação e da aplicação da massa","Mostrar o serviço, não só o local."),
+      I("6. Depois da conclusão","Foto do pavimento pronto.","Foto ampla do pavimento concluído, do mesmo ponto da foto de antes","Mostrar a área recomposta e o entorno, com os imóveis."),
+      I("7. Régua: foto geral","Foto da régua de 3 m sobre o pavimento.","Régua de 3 m transversal à vala, apoiada no pavimento existente, visível na foto geral","Posicionar a régua no meio da recomposição."),
+      I("8. Régua: foto de detalhe","Foto de detalhe do afastamento com a trena.","Trena visível mostrando afastamento ≤ 5 mm entre a régua e o pavimento","Aproximar até a escala da trena ficar legível."),
+      I("9. Sinalização recomposta","Foto da sinalização refeita.","Sinalização horizontal e vertical recomposta","Fotografar faixas e placas recompostas no trecho.")] }
+  );
+})();
+
+
 
 
 // ───────────── SST e meio ambiente integrados em cada FVS ─────────────
@@ -5270,7 +5325,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=101; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=104; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -5287,6 +5342,51 @@ if ('serviceWorker' in navigator) {
   window.addEventListener("load",function(){ rotulo(); setTimeout(function(){ checar(false); },4000); });
   setInterval(function(){ if(!document.hidden) checar(false); },5*60*1000);
   try{ if(navigator.serviceWorker){ navigator.serviceWorker.getRegistration().then(function(g){ if(g) g.update(); }).catch(function(){}); } }catch(e){}
+})();
+</script>
+
+<script>
+// ===== v104: ATO fotográfico (IR-01/2018), foto obrigatória por passo, PDF do ATO e aviso da vistoria de 90 dias =====
+(function(){
+  function E(x){ return String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function fotosDe(k){ var f=(state.fvsFotos||{})[k]; return Array.isArray(f)?f.filter(function(x){ return typeof x==="string"&&x; }):[]; }
+  // foto obrigatória em cada passo do ATO
+  if(typeof setRespFVS==="function"){ var _sr=setRespFVS; window.setRespFVS=setRespFVS=function(idx,val){
+    try{ var s=state.currentService; if(s&&s.ato&&val==="C"&&!fotosDe(getFVSKey(idx)).length){ alert("Tire a foto deste passo antes de marcar Conforme.\n\n"+(s.itens[idx]||{}).tol); return; } }catch(e){}
+    return _sr.apply(this,arguments); }; }
+  // roteiro no topo da ficha do ATO
+  if(typeof renderFVSService==="function"){ var _rf=renderFVSService; window.renderFVSService=renderFVSService=function(){ var r=_rf.apply(this,arguments);
+    try{ var s=state.currentService, h=document.getElementById("fvs-service-header"); if(s&&s.ato&&h&&!h.querySelector(".ato-guia")){ var d=document.createElement("div"); d.className="ato-guia";
+      d.style.cssText="margin:10px 0 0;padding:12px 14px;border-radius:12px;background:rgba(16,125,224,.10);border:1px solid rgba(16,125,224,.35);font-size:.86rem;line-height:1.5";
+      d.innerHTML='<b>📸 Roteiro do ATO (IR-01/2018)</b><br>Siga os passos na ordem e tire a foto de cada um. As fotos de <b>antes</b> e <b>depois</b> devem ser do mesmo ponto; na <b>régua</b>, a trena precisa aparecer. O carimbo da foto já leva data, hora e coordenadas com 5 casas decimais.<div style="margin-top:8px"><button type="button" class="btn" style="padding:8px 12px;border-radius:10px;border:0;background:linear-gradient(90deg,#14CE8D,#107DE0);color:#fff;font-weight:700" onclick="mgiAtoPDF()">📄 Gerar ATO em PDF</button></div>';
+      h.appendChild(d); } }catch(e){}
+    return r; }; }
+  // PDF do ATO
+  window.mgiAtoPDF=function(){
+    var s=state.currentService; if(!s||!s.ato){ alert("Abra a ficha do ATO para gerar o PDF."); return; }
+    var info=state.fvsInfo||{}, emp=state.empresaCfg||{}, obra=(state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{};
+    var falt=[], passos=s.itens.map(function(it,idx){ if(it.dim) return ""; var k=getFVSKey(idx), f=fotosDe(k), obs=(state.fvsObservacoes||{})[k]||""; if(!f.length) falt.push(it.t);
+      return '<section class="p"><h3>'+E(it.t)+'</h3><div class="o">'+E(it.tol)+'</div>'+(f.length?'<div class="g">'+f.map(function(x){ return '<img src="'+x+'">'; }).join("")+'</div>':'<div class="sem">Sem foto neste passo</div>')+(obs?'<div class="ob">'+E(obs)+'</div>':'')+'</section>'; }).join("");
+    if(falt.length&&!confirm("Faltam fotos em: "+falt.join(", ")+".\n\nGerar o PDF assim mesmo?")) return;
+    var css='body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:0}@page{size:A4;margin:12mm}header{display:flex;gap:14px;align-items:center;border-bottom:3px solid #107DE0;padding-bottom:8px;margin-bottom:10px}header img{max-height:48px;max-width:150px}h1{font-size:18pt;margin:0}h2{font-size:10.5pt;margin:2px 0 0;color:#475569;font-weight:normal}.dados{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}.dados div{background:#f1f5f9;border-radius:8px;padding:6px 8px;font-size:8.5pt}.dados b{display:block;color:#64748b;font-size:7pt;text-transform:uppercase;letter-spacing:.04em}.p{break-inside:avoid;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin:0 0 8px}.p h3{margin:0 0 2px;font-size:11pt;color:#107DE0}.o{font-size:8.5pt;color:#475569;margin-bottom:6px}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px}.g img{width:100%;max-height:85mm;object-fit:cover;border-radius:6px}.sem{font-size:9pt;color:#b91c1c;font-weight:bold}.ob{font-size:8.5pt;margin-top:4px}.ass{display:flex;gap:30px;margin-top:18px;break-inside:avoid}.ass div{flex:1;border-top:1px solid #0f172a;padding-top:4px;font-size:8.5pt;text-align:center}';
+    var sig=(state.signatures||{}).fvs_responsavel;
+    var html='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>ATO – '+E(info.trecho||obra.nome||"")+'</title><style>'+css+'</style></head><body>'+
+      '<header>'+(emp.logo?'<img src="'+emp.logo+'">':'')+'<div><h1>ATO – Aviso de Término de Obra</h1><h2>Registro fotográfico da reposição de pavimento · PMSP IR-01/2018</h2></div></header>'+
+      '<div class="dados"><div><b>Empresa</b>'+E(emp.razao||emp.nome||"")+'</div><div><b>Obra</b>'+E(info.obra||obra.nome||"")+'</div><div><b>Local / trecho</b>'+E(info.trecho||"")+'</div><div><b>Data</b>'+E(info.data?String(info.data).split("-").reverse().join("/"):new Date().toLocaleDateString("pt-BR"))+'</div></div>'+
+      passos+'<div class="ass"><div>'+(sig?'<img src="'+sig+'" style="max-height:48px"><br>':'')+E(info.resp||"Responsável técnico")+'<br>Responsável técnico</div><div><br><br>Fiscalização</div></div></body></html>';
+    abrirJanelaPDF(html); };
+  // aviso da vistoria de 90 dias após o recebimento do pavimento
+  function vistorias(){ try{ var rmv=state.removidos||{}, hoje=Date.now(), dia=864e5;
+    (state.fvsSalvas||[]).forEach(function(f){ if(!f||rmv[f.id]||f.serviceId!=="pv53") return; var base=Date.parse((f.info&&f.info.data)||f.savedAt)||0; if(!base) return;
+      var vence=base+90*dia, falta=Math.ceil((vence-hoje)/dia), chave="mgi_v90_"+f.id+"_"+(falta<=0?"hoje":"7d"); if(falta>7) return;
+      try{ if(localStorage.getItem(chave)) return; localStorage.setItem(chave,"1"); }catch(e){}
+      var onde=(f.info&&f.info.trecho)||f.obraNome||"pavimento recomposto";
+      var txt=falta<=0?"<b>Vistoria de 90 dias</b> do pavimento em "+E(onde)+" já venceu. Confira afundamentos e trincas e registre a vistoria.":"<b>Vistoria de 90 dias</b> do pavimento em "+E(onde)+" vence em "+falta+" dia"+(falta>1?"s":"")+".";
+      var sigiOn=false; try{ sigiOn=!!(window.mgiSigi&&mgiSigi.fala&&(!mgiSigi.ligado||mgiSigi.ligado())); }catch(e){}
+      if(sigiOn) mgiSigi.fala({pose:"relogio",texto:txt,fila:true,dur:15000});
+      else { var b=document.createElement("div"); b.style.cssText="position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:99998;background:#0f172a;color:#fff;border-radius:12px;padding:12px 40px 12px 14px;font:500 14px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)"; b.innerHTML="🕓 "+txt+'<button type="button" style="position:absolute;right:8px;top:8px;background:none;border:0;color:#fff;font-size:18px">✕</button>'; b.querySelector("button").onclick=function(){ b.remove(); }; document.body.appendChild(b); setTimeout(function(){ b.remove(); },20000); } }); }catch(e){} }
+  window.mgiVistorias90=vistorias;
+  setTimeout(vistorias,9000); document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(vistorias,3000); });
 })();
 </script>
 <!-- ===== RODAPÉ MGI ===== -->
@@ -7341,6 +7441,9 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v104: vala e pavimento pela PMSP IR-01/2018 (100% PN, CBR > 12%, régua de 3 m ≤ 5 mm, largura de recomposição, laudo CCO); novas fichas Recebimento do Pavimento e ATO fotográfico com PDF; aviso da vistoria de 90 dias
+// MGI PRO · v103: Sigi com mais 10 momentos: NC fechada, fim do teste grátis, cota de IA acabando, marcos de inspeções, diário do dia em branco, resumo da sexta, fotos paradas, "olha quem voltou", datas especiais e frases ao tocar nele
+// MGI PRO · v102: voz do Sigi mais leve e descontraída na saudação (ajuste novo da voz do Thiago, frases no tom da apresentação, nomes em caixa alta sem soletrar); falas antigas geradas de novo (só guarda no aparelho a fala da voz nova)
 // MGI PRO · v101: fim da gravação dupla; as listas saem do documento principal (avisos, resumo mensal e painel já leem os registros)
 // MGI PRO · v100: registros na nuvem um por documento (dados/{empresa}/registros): fim do limite de 1 MB; leitura incremental; migração automática
 // MGI PRO · v99: assinaturas vão para o armazenamento de arquivos (no banco só o link); tela de sincronização com fotos/assinaturas pendentes e espaço usado; selo "IA · confira"; fotos ~45% mais leves; conferência antes de assinar o diário; histórico do que mudou em cada diário
@@ -9285,12 +9388,18 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   setTimeout(function(){ try{ mgiSigiCertificado(false); }catch(e){} },7000);
 
   // 12. Saudação toda vez que o app abre: nome da pessoa, empresa e obra
+  // v102: frase leve, no tom da apresentação da Massei; é a mesma que a voz fala (scripts/funcao/index.js, fraseOla): se mudar aqui, mude lá
+  window.mgiSigiFrase=function(turno,nome,emp,ob){ var art=/^(cons[oó]rcio|grupo|instituto|servi[cç]o|departamento|sindicato|banco|escrit[oó]rio|condom[ií]nio|munic[ií]pio|governo|sistema|centro|hospital|col[eé]gio)\b/i.test(emp)?"no":"na", B=function(x){ return "<b>"+esc(x)+"</b>"; };
+    var obra=ob?"a obra "+B(ob):"a obra", oi="<b>"+({"bom-dia":"Bom dia","boa-tarde":"Boa tarde","boa-noite":"Boa noite"}[turno]||"Olá")+(nome?", "+esc(nome):"")+"!</b> 👋 ";
+    if(turno==="bom-dia") return oi+(emp?"Que bom te ver "+art+" "+B(emp)+"! ":"")+"Café tomado? Então bora deixar "+obra+" tudo conforme hoje! ☕";
+    if(turno==="boa-tarde") return oi+(emp?"Olha só quem chegou "+art+" "+B(emp)+"! ":"")+"Bora deixar "+obra+" tudo conforme hoje?";
+    return oi+(emp?"Hora extra "+art+" "+B(emp)+", hein? ":"")+"Rapidinho e bora deixar "+obra+" tudo conforme! 🌙"; };
   window.mgiSigiOla=function(forcar){ try{ var h=new Date().getHours(), p=h<12?["Bom dia","bom-dia"]:h<18?["Boa tarde","boa-tarde"]:["Boa noite","boa-noite"];
       var d=new Date(), turno=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()+"|"+p[1]; if(!forcar){ var ja=""; try{ ja=localStorage.getItem("mgi_sigi_ola")||""; }catch(e){} if(ja===turno) return; try{ localStorage.setItem("mgi_sigi_ola",turno); }catch(e){} }
       var U=window.MGI_USER||{}, nome=String(U.nome||"").trim().split(/\s+/)[0]||"", emp=String((window.MGI_EMPRESA&&window.MGI_EMPRESA.nome)||"").trim().replace(/[\s,]+(ltda\.?|s\.?\/?a\.?|eireli|me|epp)\.?$/i,""), ob=((state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{}).nome||"";
-      var o={pose:"ola",texto:"<b>"+p[0]+(nome?", "+esc(nome):"")+"!</b> 👋 "+(emp?"Que bom te ver por aqui "+(/^(cons[oó]rcio|grupo|instituto|servi[cç]o|departamento|sindicato|banco|escrit[oó]rio|condom[ií]nio|munic[ií]pio|governo|sistema|centro|hospital|col[eé]gio)\b/i.test(emp)?"no":"na")+" <b>"+esc(emp)+"</b>. ":"")+"Bora deixar "+(ob?"a obra <b>"+esc(ob)+"</b>":"a obra")+" tudo conforme"+(h<18?" hoje":"")+"?",audio:p[1],dur:12000,fila:true,semAuto:true};
+      var o={pose:"ola",texto:mgiSigiFrase(p[1],nome,emp,ob),audio:p[1],dur:12000,fila:true,semAuto:true};
       // o balão aparece na hora; a voz com o nome da pessoa, da empresa e da obra entra assim que chegar (até 20 s); se não vier, toca o áudio fixo
-      var ck="mgi_sigi_voz|"+p[1]+"|"+(U.uid||U.email||"")+"|"+(state.obraAtual||"")+"|"+nome+"|"+emp+"|"+ob, guard=null; try{ guard=localStorage.getItem(ck); }catch(e){}
+      var ck="mgi_sigi_voz2|"+p[1]+"|"+(U.uid||U.email||"")+"|"+(state.obraAtual||"")+"|"+nome+"|"+emp+"|"+ob, guard=null; try{ guard=localStorage.getItem(ck); }catch(e){}
       var podeVoz=vozOn()&&typeof firebase!=="undefined"&&firebase.apps&&firebase.apps.length&&U.uid;
       var tocou=false; function toca(src){ if(tocou) return; tocou=true; o.audio=src; if(auto()&&document.getElementById("sg-toast")) tocar(src); }
       if(guard){ o.audio="data:audio/mpeg;base64,"+guard; fala(o); toca(o.audio); return; }
@@ -9298,13 +9407,96 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
       if(!podeVoz){ toca(p[1]); return; }
       var to=setTimeout(function(){ toca(p[1]); },20000);
       firebase.app().functions("southamerica-east1").httpsCallable("sigiVoz",{timeout:30000})({turno:p[1],obraId:state.obraAtual||null}).then(function(r){ var a=r&&r.data&&r.data.audio; if(!a){ clearTimeout(to); toca(p[1]); return; }
-          try{ Object.keys(localStorage).filter(function(k){ return k.indexOf("mgi_sigi_voz|")===0; }).slice(0,-9).forEach(function(k){ localStorage.removeItem(k); }); localStorage.setItem(ck,a); }catch(e){}
+          try{ Object.keys(localStorage).filter(function(k){ return k.indexOf("mgi_sigi_voz")===0; }).slice(0,-9).forEach(function(k){ localStorage.removeItem(k); }); if(r.data.versao) localStorage.setItem(ck,a); }catch(e){}
           clearTimeout(to); toca("data:audio/mpeg;base64,"+a);
           // deixa pronta a fala dos outros turnos desta obra (gera uma vez só)
-          ["bom-dia","boa-tarde","boa-noite"].filter(function(t){ return t!==p[1]; }).forEach(function(t,k){ setTimeout(function(){ try{ var c2=ck.replace("|"+p[1]+"|","|"+t+"|"); if(localStorage.getItem(c2)) return; firebase.app().functions("southamerica-east1").httpsCallable("sigiVoz",{timeout:30000})({turno:t,obraId:state.obraAtual||null}).then(function(r2){ var a2=r2&&r2.data&&r2.data.audio; if(a2) try{ localStorage.setItem(c2,a2); }catch(e){} }).catch(function(){}); }catch(e){} },15000+k*8000); });
+          ["bom-dia","boa-tarde","boa-noite"].filter(function(t){ return t!==p[1]; }).forEach(function(t,k){ setTimeout(function(){ try{ var c2=ck.replace("|"+p[1]+"|","|"+t+"|"); if(localStorage.getItem(c2)) return; firebase.app().functions("southamerica-east1").httpsCallable("sigiVoz",{timeout:30000})({turno:t,obraId:state.obraAtual||null}).then(function(r2){ var a2=r2&&r2.data&&r2.data.audio; if(a2&&r2.data.versao) try{ localStorage.setItem(c2,a2); }catch(e){} }).catch(function(){}); }catch(e){} },15000+k*8000); });
         }).catch(function(){ clearTimeout(to); toca(p[1]); });
     }catch(e){} };
   (function(){ var n=0; var iv=setInterval(function(){ n++; if(n>40){ clearInterval(iv); return; } if(document.getElementById("mgi-tut")) return; if(!window.MGI_USER&&n<12) return; clearInterval(iv); mgiSigiOla(); },500); })();
+
+  // ───────── v103: mais 10 momentos do Sigi (cada um no máximo uma vez por evento; respeitam "Mostrar o Sigi" e "Falar sozinho") ─────────
+  function lsG(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsS(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function diaHoje(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function umaVez(k,valor){ if(lsG(k)===valor) return false; lsS(k,valor); return true; }
+  function quem(){ var U=window.MGI_USER||{}; return U.uid||U.email||"anon"; }
+  function obraAt(){ return ((state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{}); }
+  function vivos(lista,ob){ var rem=state.removidos||{}; return (state[lista]||[]).filter(function(x){ return x&&x.id&&!rem[x.id]&&String(x.id).indexOf("__rasc")!==0&&(!ob||!x.obraId||x.obraId===ob); }); }
+  function ncAbertas(ob){ var ctl=state.acoesCtl||{}, n=0; vivos("fvsSalvas",ob).concat(vivos("auditoriasSalvas",ob)).forEach(function(x){ Object.keys(x.respostas||{}).forEach(function(k){ if(x.respostas[k]==="NC"&&(ctl[x.id+"|"+k]||{}).status!=="fechada") n++; }); }); return n; }
+  function nInspecoes(){ return vivos("fvsSalvas").length+vivos("auditoriasSalvas").length; }
+  function plural(n,s,p){ return n+" "+(n===1?s:p); }
+  var X={};
+
+  // 13. NC fechada: comemora e diz quantas faltam
+  X.ncFechada=function(){ var ab=ncAbertas(state.obraAtual||null);
+    fala({pose:"comemorando",texto:"<b>NC fechada!</b> "+(ab?"Falta"+(ab>1?"m ":" ")+"<b>"+ab+"</b> pra zerar. Bora?":"Nenhuma NC aberta. Voltou a ficar tudo conforme! 🎉"),audio:ab?"":"conforme",chave:"ncf",intervalo:6e4,dur:7000}); };
+  (function embrulhar(n){ if(typeof window.mgiCtl!=="function"){ if(n<40) setTimeout(function(){ embrulhar(n+1); },500); return; } if(window.mgiCtl._sigi) return;
+    var _ctl=window.mgiCtl; window.mgiCtl=function(id,campo,val){ var antes=((state.acoesCtl||{})[id]||{}).status; var r=_ctl.apply(this,arguments); try{ if(campo==="status"&&val==="fechada"&&antes!=="fechada") setTimeout(X.ncFechada,300); }catch(e){} return r; }; window.mgiCtl._sigi=1; })(0);
+
+  // 14. Fim do teste grátis: 2 dias antes e no último dia, uma vez por dia
+  function diasTeste(){ var E=window.MGI_EMPRESA||{}; if(E.plano&&E.plano!=="trial") return null; var t=E.trialFim; if(!t) return null; var f=t.toDate?t.toDate():(t.seconds?new Date(t.seconds*1000):new Date(t)); return Math.ceil((f.getTime()-Date.now())/864e5); }
+  X.fimTeste=function(forcar){ var d=forcar?2:diasTeste(); if(d==null||d<1||d>2) return; if(!forcar&&!umaVez("mgi_sigi_teste",diaHoje())) return;
+    fala({pose:"relogio",texto:(d===1?"<b>Último dia</b> do seu teste grátis!":"Faltam <b>2 dias</b> do seu teste grátis!")+" Assina o MGI PRO e continua deixando a obra tudo conforme.",audio:"assinatura",botao:typeof abrirModalPlanos==="function"?"Ver planos":"",acao:function(){ if(typeof abrirModalPlanos==="function") abrirModalPlanos(); },dur:12000,fila:true}); };
+
+  // 15. Cota de IA acabando: avisa uma vez por dia enquanto estiver perto do fim
+  X.cotaIA=function(forcar){ try{ if(typeof mgiIAUsoAtual!=="function") return; var u=mgiIAUsoAtual(); if(!u||u.cota==null) return; var rest=(u.cota||0)+(u.extra||0)-(u.usadas||0), lim=u.teste?3:Math.max(5,Math.round((u.cota||0)*.1));
+    if(!forcar&&(rest<=0||rest>lim)) return; if(forcar) rest=rest>0&&rest<=lim?rest:2; if(!forcar&&!umaVez("mgi_sigi_ia",diaHoje())) return;
+    fala({pose:"pensativo",texto:"Olha, "+(rest===1?"só sobrou <b>1 geração</b>":"só sobraram <b>"+rest+" gerações</b>")+" de IA "+(u.teste?"no teste":"este mês")+". Usa com carinho! 😉",botao:typeof mgiIAPainel==="function"?"Ver uso da IA":"",acao:function(){ if(typeof mgiIAPainel==="function") mgiIAPainel(); },dur:10000,fila:true}); }catch(e){} };
+
+  // 16. Marcos: 1ª, 10ª, 50ª, 100ª, 250ª, 500ª e 1000ª inspeção (FVS + auditoria)
+  var MARCOS=[1,10,50,100,250,500,1000];
+  function chaveMarcos(){ return "mgi_sigi_marcos|"+quem(); }
+  function marcosVistos(){ try{ return JSON.parse(lsG(chaveMarcos())||"null"); }catch(e){ return null; } }
+  X.marco=function(forcar){ var n=nInspecoes(), v=marcosVistos(); if(!forcar&&v==null){ lsS(chaveMarcos(),JSON.stringify(MARCOS.filter(function(m){ return m<=n; }))); return; }
+    var m=forcar?100:MARCOS.filter(function(m){ return m<=n&&(v||[]).indexOf(m)<0; }).pop(); if(!m) return; if(!forcar) lsS(chaveMarcos(),JSON.stringify(MARCOS.filter(function(k){ return k<=n; })));
+    fala({pose:"certificado",texto:m===1?"<b>Primeira inspeção registrada!</b> Começou com o pé direito. 🚀":"<b>"+m+"ª inspeção registrada!</b> Isso é obra organizada. Tudo conforme! 🏆",audio:"conforme",dur:9000,fila:true}); };
+  ["salvarFVS","salvarAuditoria"].forEach(function(f){ var o=window[f]; if(typeof o!=="function") return; window[f]=function(){ var r=o.apply(this,arguments); setTimeout(function(){ X.marco(false); },1500); return r; }; try{ if(f==="salvarFVS") salvarFVS=window[f]; else salvarAuditoria=window[f]; }catch(e){} });
+
+  // 17. Diário do dia: depois das 16h, de segunda a sábado, se a obra usa diário e o de hoje está em branco
+  X.diario=function(forcar){ var ob=state.obraAtual, d=new Date(); if(!ob) return; if(!forcar&&(d.getHours()<16||d.getDay()===0)) return; var hoje=diaHoje(), lim=new Date(Date.now()-30*864e5).toISOString().slice(0,10);
+    var L=vivos("diarios",ob).filter(function(x){ return x.obraId===ob; }); if(!forcar&&(!L.some(function(x){ return (x.data||"")>=lim; })||L.some(function(x){ return x.data===hoje; }))) return; if(!forcar&&!umaVez("mgi_sigi_diario|"+ob,hoje)) return;
+    var nm=obraAt().nome; fala({pose:"prancheta",texto:"O <b>diário de hoje</b>"+(nm?" da obra <b>"+esc(nm)+"</b>":"")+" ainda está em branco. Bora registrar antes de ir embora?",botao:"Fazer o diário",acao:function(){ if(typeof switchModule==="function") switchModule("diario"); },dur:12000,fila:true}); };
+
+  // 18. Resumo da sexta: o que a obra fez na semana
+  X.sexta=function(forcar){ if(!forcar&&new Date().getDay()!==5) return; var ob=state.obraAtual||null, ini=Date.now()-7*864e5;
+    var insp=vivos("fvsSalvas",ob).concat(vivos("auditoriasSalvas",ob)).filter(function(x){ return (Date.parse(x.savedAt||0)||0)>=ini; }).length, dia=vivos("diarios",ob).filter(function(x){ return (x.data||"")>=new Date(ini).toISOString().slice(0,10); }).length, ab=ncAbertas(ob);
+    if(!forcar&&!insp&&!dia) return; if(!forcar&&!umaVez("mgi_sigi_sexta|"+(ob||""),diaHoje())) return;
+    fala({pose:"usando-celular",texto:"<b>Sextou!</b> 🙌 Nesta semana: "+plural(insp,"inspeção","inspeções")+", "+plural(dia,"diário","diários")+" e "+plural(ab,"NC aberta","NCs abertas")+". "+(ab?"Bora zerar antes do fim de semana?":"Tudo conforme, bom descanso!"),audio:ab?"":"conforme",botao:"Ver painel",acao:function(){ if(typeof switchModule==="function") switchModule("inicio"); },dur:12000,fila:true}); };
+
+  // 19. Fotos paradas no aparelho há mais de 1 dia, com internet
+  X.fotos=function(forcar){ var n=typeof mgiFotosPendentes==="function"?mgiFotosPendentes():0, k="mgi_sigi_fotos_desde"; if(!forcar&&!n){ lsS(k,""); return; } if(!forcar&&!lsG(k)) lsS(k,String(Date.now()));
+    if(!forcar&&(!navigator.onLine||Date.now()-(+lsG(k)||Date.now())<864e5||!umaVez("mgi_sigi_fotos",diaHoje()))) return; n=n||3;
+    fala({pose:"pastas",texto:"Tem <b>"+plural(n,"foto","fotos")+"</b> paradas aqui no aparelho. Com a internet boa, eu envio tudo agora.",botao:typeof syncNuvem==="function"?"Enviar agora":"",acao:function(){ if(typeof syncNuvem==="function") syncNuvem(); },dur:12000,fila:true}); };
+
+  // 20. Voltou depois de 7 dias ou mais sem abrir o app
+  X.voltou=function(forcar){ var k="mgi_sigi_visto|"+quem(), ant=+lsG(k)||0; lsS(k,String(Date.now())); if(!forcar&&(!ant||Date.now()-ant<7*864e5)) return;
+    fala({pose:"ola",texto:"<b>Olha quem voltou!</b> Senti sua falta. 😄 Bora ver como está a obra?",dur:8000,fila:true}); };
+
+  // 21. Datas especiais (uma vez por ano)
+  function segundaQuintaNov(a){ var d=new Date(a,10,1), q=0; while(true){ if(d.getDay()===4&&++q===2) return d.getDate(); d.setDate(d.getDate()+1); } }
+  X.data=function(forcar){ var d=new Date(), a=d.getFullYear(), m=d.getMonth()+1, dd=d.getDate(), D=null;
+    if(m===5&&dd===1) D=["joinha","Feliz <b>Dia do Trabalhador</b>! 💪 Obra boa é feita por gente boa."];
+    if(m===6&&dd===5) D=["joinha","Hoje é o <b>Dia Mundial do Meio Ambiente</b>! 🌱 Resíduo no lugar certo também é tudo conforme."];
+    if(m===7&&dd===27) D=["prancheta","Hoje é o <b>Dia Nacional de Prevenção de Acidentes do Trabalho</b>. 🦺 Segurança em primeiro lugar, sempre!"];
+    if(m===11&&dd===segundaQuintaNov(a)) D=["certificado","Hoje é o <b>Dia Mundial da Qualidade</b>! 🏅 E aqui qualidade é rotina: tudo conforme!","conforme"];
+    if(m===12&&dd===11) D=["aperto","Feliz <b>Dia do Engenheiro</b>! 👷 Obrigado por fazer a obra acontecer com qualidade."];
+    if(m===12&&(dd===24||dd===25)) D=["comemorando","<b>Feliz Natal!</b> 🎄 Paz, saúde e um bom descanso pra você e sua família."];
+    if((m===12&&dd===31)||(m===1&&dd===1)) D=["comemorando","<b>Feliz Ano Novo!</b> 🎆 Que venha um ano com muita obra entregue e tudo conforme!"];
+    if(forcar&&!D) D=["certificado","Hoje é o <b>Dia Mundial da Qualidade</b>! 🏅 E aqui qualidade é rotina: tudo conforme!","conforme"];
+    if(!D) return; if(!forcar&&!umaVez("mgi_sigi_data|"+D[1].slice(0,24),String(a))) return;
+    fala({pose:D[0],texto:D[1],audio:D[2]||"",dur:10000,fila:true}); };
+
+  // 22. Toque no Sigi: frases divertidas (só quando a pessoa toca nele)
+  var BRINCA=[["tonto","Ei, isso faz cócegas! 😆"],["relogio","<b>Calma, que a obra tem prazo!</b>","prazo"],["comemorando","Uau! Mas tá <b>tudo conforme!</b>","conforme"],["lupa","Tô de olho em tudo, viu? 🔍"],["joinha","Capacete no lugar? O meu tá! 👷"],["tonto","Parece auditoria surpresa! 😅"],["usando-celular","Já tomou água hoje? Equipe hidratada rende mais! 💧"],["apresentando","Sigi, a seu dispor! 🫡"]], ultBr=-1;
+  X.toque=function(){ var i; do{ i=Math.floor(Math.random()*BRINCA.length); }while(i===ultBr&&BRINCA.length>1); ultBr=i; var b=BRINCA[i]; fala({pose:b[0],texto:b[1],audio:b[2]||"",dur:4000}); };
+  document.addEventListener("click",function(e){ var t=e.target; if(!t||t.tagName!=="IMG"||!ligado()) return; if(!t.closest("#sg-toast,.sg-card,#mgi-ajuda .sg-aj")) return; if(document.getElementById("mgi-tut")) return; e.stopPropagation(); X.toque(); },true);
+  var stBr=document.createElement("style"); stBr.textContent="#sg-toast>img,.sg-card>img,#mgi-ajuda .sg-aj img{cursor:pointer}"; document.head.appendChild(stBr);
+
+  // agenda: depois da saudação, em fila; e de 10 em 10 minutos para diário, fotos e cota
+  setTimeout(function(){ try{ if(!ligado()) return; X.voltou(); X.data(); X.fimTeste(); X.marco(false); X.sexta(); X.cotaIA(); X.fotos(); X.diario(); }catch(e){} },11000);
+  setInterval(function(){ try{ if(!ligado()||document.hidden) return; X.diario(); X.fotos(); X.cotaIA(); }catch(e){} },6e5);
+  window.mgiSigi.momentos=X; // para testar: mgiSigi.momentos.sexta(true)
 
   // Preferências do Sigi (menu Mais opções)
   function modal(h){ var m=document.getElementById("ficha-modal"); if(!m){ m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); } m.onclick=function(e){ if(e.target===m) m.remove(); }; m.innerHTML='<div class="fm-box rg-box">'+h+'</div>'; return m; }
