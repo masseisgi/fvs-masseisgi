@@ -1309,6 +1309,19 @@ const SERVICOS = [
       I("Largura da recomposição","Medir a largura recomposta.","Vala longitudinal: faixa de rolamento inteira, com no mínimo 3,0 m; vala pontual: faixa a recapear ≥ 60 cm; camada intermediária 10 cm mais larga que a vala (PMSP IR-01/2018)","Marcar a área retangular antes do corte e conferir com trena."),
       I("Controle do CBUQ","Conferir o laudo da massa.","Teor de betume, granulometria e densidade conforme o laudo da usina ou do laboratório; temperatura medida na usina e na aplicação (IR-01/2018)","Anexar o ticket da usina e o laudo do lote."),
       I("Sinalização viária recomposta","Conferir a sinalização horizontal após a capa.","Sinalização horizontal e vertical recomposta igual à existente antes da obra","Fotografar a sinalização recomposta para o ATO.")); }
+  // PET (procedimento) dos serviços de vala e pavimento pela IR-01/2018
+  const P=(id,o)=>{ const x=S(id); if(x){ x.pet=Object.assign({},x.pet||{},o); x.revIR=true; } };
+  P("pv15",{condicoes:"Jazida ou depósito com CBR comprovado (> 12% para o reforço), curva Proctor Normal definida e empresa de controle tecnológico contratada para o ensaio de densidade por camada.",
+    seguranca:"Compactação mecânica com sapo ou rolo pé de carneiro, nunca com pneu de retroescavadeira ou caminhão. Ninguém dentro da vala durante a compactação com rolo; respeitar a faixa livre de 1,0 m na borda (NTS 392).",
+    registros:"FVS por camada, laudo de densidade in situ (100% do Proctor Normal sob a via), laudo de CBR do material, controle de umidade e fotos do reaterro em camadas para o ATO."});
+  P("pv28",{condicoes:"Laboratório de controle tecnológico contratado, com responsável técnico, e plano de ensaios por camada e trecho.",
+    registros:"Planilhas de ensaio (Proctor, densidade in situ, umidade e granulometria), croqui com os locais ensaiados e laudo de conclusão (CCO) assinado pela tecnologista atestando o atendimento à PMSP IR-01/2018."});
+  P("pv29",{condicoes:"Reforço com material selecionado de CBR > 12% e base definida (BGS, concreto magro ou fresado com espuma de asfalto) conforme o tipo de via da NTS 372.",
+    seguranca:"Sinalização e isolamento da frente conforme NTS 370 até a selagem; pavimento provisório identificado no mesmo dia do fechamento da vala.",
+    registros:"FVS, laudos de compactação a 100% do Proctor Normal, ensaio DCP complementar, nota fiscal ou origem do material e fotos da base compactada para o ATO."});
+  P("pv30",{condicoes:"Área marcada em retângulo e cortada com serra disco; vala longitudinal com recomposição da faixa de rolamento inteira (mínimo 3,0 m) e vala pontual com faixa a recapear ≥ 60 cm (PMSP IR-01/2018).",
+    seguranca:"Massa quente: luvas, botina e mangote; ninguém atrás do rolo ou do caminhão em manobra. Sinalização mantida até a liberação do tráfego.",
+    registros:"FVS, ticket da usina com temperatura, laudo do CBUQ (teor de betume, granulometria e densidade), medição de espessura, fotos da régua de 3 m (geral e detalhe com trena) e da sinalização recomposta para o ATO."});
   // Novas fichas
   SERVICOS.push(
     { id:"pv53", cat:"saneamento", grupo:"Pavimentação", nome:"Recebimento do Pavimento (IR-01/2018)", normas:["PMSP IR-01/2018","NTS 372"], itens:[
@@ -1331,6 +1344,13 @@ const SERVICOS = [
       I("8. Régua: foto de detalhe","Foto de detalhe do afastamento com a trena.","Trena visível mostrando afastamento ≤ 5 mm entre a régua e o pavimento","Aproximar até a escala da trena ficar legível."),
       I("9. Sinalização recomposta","Foto da sinalização refeita.","Sinalização horizontal e vertical recomposta","Fotografar faixas e placas recompostas no trecho.")] }
   );
+  P("pv53",{condicoes:"Pavimento definitivo executado, laudos de compactação e do CBUQ disponíveis e ATO fotográfico preenchido.",
+    seguranca:"Medição da régua com a via sinalizada e o medidor de colete refletivo, fora do fluxo de veículos.",
+    registros:"FVS de recebimento, fotos da régua de 3 m (geral e detalhe), croqui com largura recomposta, laudo de conclusão (CCO) e data da vistoria de 90 dias."});
+  P("pv54",{condicoes:"Fotos do antes tiradas antes de qualquer corte do pavimento, com GPS ligado no aparelho para o carimbo de coordenadas.",
+    seguranca:"Fotografar sempre de fora da vala e da faixa de rolamento, com a frente sinalizada.",
+    registros:"PDF do ATO gerado pelo app (croqui, identificação, antes, durante, depois, régua e sinalização), anexado ao processo de encerramento e guardado para defesa de multa de postura."});
+
 })();
 
 
@@ -5325,7 +5345,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=104; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=105; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -6260,7 +6280,7 @@ function petHTML(sv){ const it=sv.itens.map((i,k)=>({...i,...(typeof critEfetivo
    ["Responsabilidades","Engenheiro da frente: planejar e liberar o serviço. Encarregado: executar conforme este procedimento. Qualidade: inspecionar pela FVS e tratar as não conformidades. Segurança do trabalho: verificar as condições antes do início."],
    ["Condições para início",(sv.pet&&sv.pet.condicoes?$e(sv.pet.condicoes)+" ":"")+"Frente liberada (documentação, segurança, meio ambiente e comunicação), materiais aprovados, equipamentos inspecionados e equipe orientada sobre este procedimento."]].concat(sv.pet&&sv.pet.seguranca?[["Segurança",$e(sv.pet.seguranca)]]:[]),
    registros:(sv.pet&&sv.pet.registros)?$e(sv.pet.registros):"FVS do serviço no MGI PRO, com fotos, plano de ação das não conformidades e laudos de ensaio quando aplicáveis.",
-   rev:sv.revNTS?"Revisado conforme as NTS Sabesp e a ETRPCM (Livro Azul) em novembro de 2026.":""}; }
+   rev:(sv.revNTS?"Revisado conforme as NTS Sabesp e a ETRPCM (Livro Azul) em novembro de 2026.":"")+(sv.revIR?(sv.revNTS?" ":"")+"Atualizado pela instrução PMSP IR-01/2018 em dezembro de 2026.":"")}; }
 window.mgiPET=function(sid){ const sv=SERVICOS.find(x=>x.id===sid); if(!sv) return; const p=petHTML(sv);
   modal(`<h3>📘 Procedimento de execução</h3><b style="color:var(--text)">${$e(sv.nome)}</b>
     ${p.secs.map(([t,x])=>`<div class="pet-s"><b>${t}</b><p>${x}</p></div>`).join("")}
@@ -7441,6 +7461,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v105: PET dos serviços de vala e pavimento atualizado pela IR-01/2018 e PET das fichas Recebimento do Pavimento e ATO
 // MGI PRO · v104: vala e pavimento pela PMSP IR-01/2018 (100% PN, CBR > 12%, régua de 3 m ≤ 5 mm, largura de recomposição, laudo CCO); novas fichas Recebimento do Pavimento e ATO fotográfico com PDF; aviso da vistoria de 90 dias
 // MGI PRO · v103: Sigi com mais 10 momentos: NC fechada, fim do teste grátis, cota de IA acabando, marcos de inspeções, diário do dia em branco, resumo da sexta, fotos paradas, "olha quem voltou", datas especiais e frases ao tocar nele
 // MGI PRO · v102: voz do Sigi mais leve e descontraída na saudação (ajuste novo da voz do Thiago, frases no tom da apresentação, nomes em caixa alta sem soletrar); falas antigas geradas de novo (só guarda no aparelho a fala da voz nova)
