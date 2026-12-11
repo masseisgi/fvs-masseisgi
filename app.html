@@ -5340,7 +5340,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=105; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=109; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -7444,6 +7444,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v109: número da versão do app corrigido (o aviso "Nova versão" não saía depois de atualizar)
 // MGI PRO · v108: de acordo e pedido de correção da fiscalização nas NCs, aviso no celular da equipe, relatório do mês para a fiscalização, modelos de comentário, fiscal só com a obra liberada; Sigi fala o primeiro nome da empresa e sem atraso
 // MGI PRO · v107: fiscalização com obra liberada, assinatura e comentários no celular do fiscal, avisos e histórico de acessos
 // MGI PRO · v106: novo seletor de serviços da FVS (busca, recentes, etapas e lista em cartões)
