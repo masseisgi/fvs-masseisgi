@@ -1865,12 +1865,12 @@ function selectCategoria(cat){
     });
     sel.appendChild(og);
   });
-  svcPick.q=""; svcPick.grupo=""; svcPick.aberto=true;
+  svcPick.q=""; svcPick.grupo=null; svcPick.aberto=true;
   renderSvcPicker();
 }
 
 // ===== Seletor de serviços (FVS): busca, recentes, etapas e lista em cartões =====
-const svcPick={q:"",grupo:"",aberto:true};
+const svcPick={q:"",grupo:null,aberto:true}; // grupo: null = nenhuma etapa escolhida (mostra os cards), "" = todas
 function svcEsc(v){ return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function svcNorm(t){ return String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase(); }
 function svcRecentes(){ try{ return JSON.parse(localStorage.getItem("mgi_svc_recentes")||"[]"); }catch(e){ return []; } }
@@ -1890,7 +1890,8 @@ function svcEscolher(id){
 }
 function svcTrocar(){ svcPick.aberto=true; svcPick.q=""; renderSvcPicker(); setTimeout(()=>{ const i=document.getElementById("svc-busca"); if(i) i.focus(); },50); }
 function svcBuscar(v){ svcPick.q=v; renderSvcLista(); const x=document.getElementById("svc-limpar"); if(x) x.style.visibility=v?"visible":"hidden"; }
-function svcFiltroGrupo(g){ svcPick.grupo=(svcPick.grupo===g?"":g); renderSvcPicker(); }
+function svcFiltroGrupo(g){ svcPick.grupo=g; renderSvcPicker(); }
+function svcTrocarEtapa(){ svcPick.grupo=null; renderSvcPicker(); }
 function renderSvcPicker(){
   const box=document.getElementById("svc-picker"); if(!box) return;
   const cur=state.currentService;
@@ -1907,7 +1908,9 @@ function renderSvcPicker(){
     <div class="svc-busca"><span class="svc-lupa">🔎</span><input id="svc-busca" type="search" autocomplete="off" placeholder="Buscar serviço (ex.: reaterro, PV, pavimento)" value="${svcEsc(svcPick.q)}" oninput="svcBuscar(this.value)"/><button type="button" id="svc-limpar" class="svc-limpar" style="visibility:${svcPick.q?"visible":"hidden"}" onclick="const i=document.getElementById('svc-busca');i.value='';svcBuscar('');i.focus()" aria-label="Limpar busca">✕</button></div>
     ${rec.length?`<div class="svc-sec">Usados recentemente</div><div class="svc-chips">${rec.map(s=>`<button type="button" class="svc-chip svc-rec" onclick="svcEscolher('${svcEsc(s.id)}')">🕘 ${svcEsc(s.nome)}</button>`).join("")}</div>`:""}
     <div class="svc-sec">Etapas</div>
-    <div class="svc-chips svc-etapas"><button type="button" class="svc-chip ${svcPick.grupo?"":"on"}" onclick="svcFiltroGrupo('')">Todas</button>${grupos.map(g=>`<button type="button" class="svc-chip ${svcPick.grupo===g?"on":""}" onclick="svcFiltroGrupo(this.dataset.g)" data-g="${svcEsc(g)}">${svcEsc(g)} <span>${lista.filter(s=>(s.grupo||"Outros")===g).length}</span></button>`).join("")}</div>
+    ${svcPick.grupo===null
+      ?`<div class="svc-etapas"><button type="button" class="svc-et svc-et-todas" onclick="svcFiltroGrupo('')">Todas as etapas <span>${lista.length}</span></button>${grupos.map(g=>`<button type="button" class="svc-et" onclick="svcFiltroGrupo(this.dataset.g)" data-g="${svcEsc(g)}"><b>${svcEsc(g)}</b><span>${lista.filter(s=>(s.grupo||"Outros")===g).length}</span></button>`).join("")}</div>`
+      :`<div class="svc-etapa-sel"><span>Etapa: <b>${svcPick.grupo===""?"Todas":svcEsc(svcPick.grupo)}</b></span><button type="button" class="svc-trocar" onclick="svcTrocarEtapa()">Trocar</button></div>`}
     <div id="svc-lista" class="svc-lista"></div></div>`;
   renderSvcLista();
 }
@@ -1919,6 +1922,7 @@ function renderSvcLista(){
     const termos=nq.split(/\s+/).filter(Boolean);
     lista=SERVICOS.filter(s=>{ const t=svcNorm(s.nome+" "+(s.grupo||"")+" "+(s.normas||[]).join(" ")); return termos.every(w=>t.includes(w)); });
   } else {
+    if(svcPick.grupo===null){ el.innerHTML=""; return; }
     lista=SERVICOS.filter(s=>(s.cat||"saneamento")===fvsCategoriaAtual && (!svcPick.grupo || (s.grupo||"Outros")===svcPick.grupo));
   }
   if(!lista.length){ el.innerHTML=`<div class="svc-vazio">Nenhum serviço encontrado para “${svcEsc(q)}”.<br><button type="button" class="svc-trocar" style="margin-top:10px" onclick="fichaNova()">+ Criar ficha da empresa</button></div>`; return; }
@@ -5400,7 +5404,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=109; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=110; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -5872,6 +5876,12 @@ html.light .logo-img{box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .svc-chip.on{background:linear-gradient(135deg,#14CE8D,#107DE0);border-color:transparent;color:#fff}
 .svc-chip.on span{background:rgba(255,255,255,.22);color:#fff}
 .svc-rec{max-width:78vw;overflow:hidden;text-overflow:ellipsis;border-style:dashed}
+.svc-etapas{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.svc-et{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;min-height:64px;text-align:left;background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:14px;padding:10px 8px;cursor:pointer;font:600 .74rem/1.15 Barlow,Arial,sans-serif;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+.svc-et b{font-weight:700}.svc-et span{font-size:.68rem;font-weight:700;color:var(--muted);background:var(--faint);border-radius:999px;padding:1px 7px}
+.svc-et:active{transform:scale(.98)}.svc-et:hover{border-color:var(--cyan)}
+.svc-et-todas{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:center;min-height:44px;background:linear-gradient(135deg,rgba(20,206,141,.14),rgba(16,125,224,.10));border-color:rgba(20,206,141,.45);font-size:.88rem}
+.svc-etapa-sel{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(20,206,141,.14),rgba(16,125,224,.10));border:1px solid rgba(20,206,141,.45);font-size:.9rem;color:var(--text)}
 .svc-lista{margin-top:10px;display:flex;flex-direction:column;gap:6px}
 .svc-grp{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--green);margin:10px 2px 2px;display:flex;align-items:center;gap:8px}
 .svc-grp::after{content:"";flex:1;height:1px;background:var(--border2)}
@@ -7555,6 +7565,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v110: etapas da FVS em cards (3 por linha); depois de escolher, recolhem em "Etapa: X · Trocar" e a lista aparece logo abaixo
 // MGI PRO · v109: número da versão do app corrigido (o aviso "Nova versão" não saía depois de atualizar)
 // MGI PRO · v108: de acordo e pedido de correção da fiscalização nas NCs, aviso no celular da equipe, relatório do mês para a fiscalização, modelos de comentário, fiscal só com a obra liberada; Sigi fala o primeiro nome da empresa e sem atraso
 // MGI PRO · v107: fiscalização com obra liberada, assinatura e comentários no celular do fiscal, avisos e histórico de acessos
