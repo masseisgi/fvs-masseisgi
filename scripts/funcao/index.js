@@ -89,6 +89,12 @@ function fraseOla(turno, nome, en, on) {
   if (turno === "boa-tarde") return oi + " " + (en ? "Olha só quem chegou " + art + " " + en + "! " : "") + "Bora deixar " + obra + " tudo conforme hoje?";
   return oi + " " + (en ? "Hora extra " + art + " " + en + ", hein? " : "") + "Rapidinho e bora deixar " + obra + " tudo conforme!";
 }
+// v108: a voz fala só o primeiro nome da empresa (pula palavras genéricas como Construtora e Consórcio)
+function primeiroNome(en) {
+  const GEN = /^(construtora|constru[cç][oõ]es|cons[oó]rcio|grupo|empresa|companhia|cia\.?|engenharia|incorporadora|ind[uú]stria|com[eé]rcio|servi[cç]os?|saneamento|obras)$/i;
+  const w = String(en || "").split(/\s+/).filter(Boolean);
+  return w.find(p => !GEN.test(p) && !/^(de|da|do|das|dos|e|&|-)$/i.test(p)) || w[0] || "";
+}
 function limpa(s) { return String(s || "").replace(/[^\p{L}\p{N} .,&/º°ª()-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60); }
 exports.sigiVoz = onCall({ region: "southamerica-east1", secrets: [ELEVEN], memory: "256MiB", timeoutSeconds: 60, maxInstances: 3 }, async (req) => {
   if (!req.auth) throw new HttpsError("unauthenticated", "Entre no app.");
@@ -101,7 +107,7 @@ exports.sigiVoz = onCall({ region: "southamerica-east1", secrets: [ELEVEN], memo
   const dados = (await db.collection("dados").doc(t).get()).data() || {};
   const obra = (dados.obras || []).find(o => o && o.id === d.obraId);
   const nome = falado(limpa(String(u.nome || "").split(/\s+/)[0])), en = falado(limpa(emp.nome).replace(/[\s,]+(ltda\.?|s\.?\/?a\.?|eireli|me|epp)\.?$/i, "")), on = falado(limpa(obra && obra.nome));
-  const texto = fraseOla(turno, nome, en, on);
+  const texto = fraseOla(turno, nome, en ? (/^(cons[oó]rcio|grupo|instituto|servi[cç]o|departamento|sindicato|banco|escrit[oó]rio|condom[ií]nio|munic[ií]pio|governo|sistema|centro|hospital|col[eé]gio)\b/i.test(en) ? en.split(/\s+/)[0] + " " : "") + primeiroNome(en) : "", on);
   const hash = crypto.createHash("sha1").update(VOZ_VERSAO + "|" + texto).digest("hex").slice(0, 24);
   const arq = admin.storage().bucket().file("sigi-voz/" + t + "/" + hash + ".mp3");
   const [existe] = await arq.exists();
