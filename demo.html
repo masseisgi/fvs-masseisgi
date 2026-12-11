@@ -2557,6 +2557,7 @@ function salvarDiario(){
       const nf=x=>Array.isArray(x.fotos)?x.fotos.filter(Boolean).length:(+x.fotos||0); if(nf(ant)!==nf(d)) mud.push("Fotos ("+nf(ant)+" → "+nf(d)+")");
       if(mud.length) H.push({em:d.atualizadoEm,por,campos:mud}); }
     d._mud=H.slice(-40); }catch(e){}
+  if(idx>=0){ try{ window.mgiFundirFiscal&&mgiFundirFiscal(d,state.diarios[idx]); }catch(e){} }
   if(idx>=0) state.diarios[idx] = {...d};
   else state.diarios.push({...d});
   salvarDiariosLS();
@@ -3136,6 +3137,7 @@ setTimeout(()=>{ _comLapide("excluirFVS","fvsSalvas"); _comLapide("excluirAudito
 
 async function enviarNuvem(){
   if(_syncEmAndamento) return;
+  if(window.MGI_USER && window.MGI_USER.role==="fiscal") return; // consulta: nunca grava no banco
   if(typeof firebase === "undefined" || !window.MGI_DB || !window.MGI_USER) return;
   _syncEmAndamento = true;
   try {
@@ -3200,16 +3202,18 @@ function _mgiRemComLocal(d){ d=Object.assign({},d||{}); MGI_REG_LISTAS.forEach(k
 let _regLendo=null;
 async function mgiLerRegistros(completo){
   if(typeof firebase==="undefined"||!window.MGI_DB||!window.MGI_USER) return 0;
+  if(window._mgiFiscalViaFn) return 0;
   if(_regLendo) return _regLendo;
   _regLendo=(async()=>{ let n=0;
     const cur=completo?0:(+localStorage.getItem(_regChave("cur"))||0); let q=_regCol(); if(cur) q=q.where("em",">",firebase.firestore.Timestamp.fromMillis(cur));
     const snap=await q.get(); let max=cur; const env=_regEnv(), rmv=state.removidos||{};
     snap.forEach(doc=>{ const x=doc.data(); if(!x||!x.lista||!x.d||!x.d.id||MGI_REG_LISTAS.indexOf(x.lista)<0) return; const ms=x.em&&x.em.toMillis?x.em.toMillis():0; if(ms>max) max=ms;
       if(rmv[x.d.id]) return; const L=state[x.lista]=Array.isArray(state[x.lista])?state[x.lista]:[]; const i=L.findIndex(y=>y&&y.id===x.d.id); const r=x.d; try{ _normFotos(r); }catch(e){}
-      if(i<0){ L.push(r); n++; } else if(_ver(r)>_ver(L[i])){ L[i]=r; n++; } else return;
+      if(i<0){ L.push(r); n++; } else if(_ver(r)>_ver(L[i])){ try{ window.mgiFundirFiscal&&mgiFundirFiscal(r,L[i]); }catch(e){} L[i]=r; n++; } else { try{ if(window.mgiFundirFiscal&&mgiFundirFiscal(L[i],r)) n++; }catch(e){} return; }
       try{ env[doc.id]=_regHash(r); }catch(e){} });
     if(n){ try{ window.mgiRebaseCarimbo&&mgiRebaseCarimbo(); }catch(e){} _regEnvSalvar(env); ["diarios","fvsSalvas","auditoriasSalvas","liberacoes"].forEach(k=>{ try{ state[k]=_ordenar(state[k]||[]); }catch(e){} }); try{ mgiSalvarLocal(); }catch(e){} }
     if(max>cur) try{ localStorage.setItem(_regChave("cur"),String(Math.max(0,max-3000))); }catch(e){}
+    if(n) try{ window.mgiFiscalNotificar&&mgiFiscalNotificar(); }catch(e){}
     return n; })();
   try{ return await _regLendo; } finally{ _regLendo=null; }
 }
@@ -3234,6 +3238,8 @@ setInterval(()=>{ if(document.visibilityState==="visible" && !_syncEmAndamento &
 // Carrega dados da nuvem ao entrar (chamado após o login)
 async function carregarNuvem(){
   if(typeof firebase === "undefined" || !window.MGI_DB || !window.MGI_USER) return;
+  // v107: a fiscalização recebe só a obra liberada, pela função do servidor
+  if(window.MGI_USER.role==="fiscal" && typeof mgiFiscalCarregar==="function"){ try{ if(await mgiFiscalCarregar()) return; }catch(e){} }
   try {
     const tenantId = window.MGI_USER.tenantId;
     const doc = await window.MGI_DB.collection("dados").doc(tenantId).get();
@@ -4365,14 +4371,14 @@ async function mgiEquipeAbrir(){
   _eqModal(`<h3>👥 Equipe da empresa</h3><p class="pi-nada">Carregando...</p>`);
   try{
     const r=(await _mgiFn("listarEquipe")({})).data||{}; const eu=window.MGI_USER||{}; const admin=eu.role==="admin";
-    const pessoas=(r.membros||[]).map(m=>`<div class="eq-pessoa"><div><b>${acEsc(m.nome||m.email)}</b><span>${acEsc(m.email||"")}</span><span class="eq-papel">${m.role==="admin"?"Administrador":m.role==="fiscal"?"Fiscalização (consulta)":"Membro"}${m.uid===eu.uid?" · você":""}</span></div>${admin&&m.uid!==eu.uid&&m.role!=="admin"?`<button onclick="mgiRemoverMembro('${m.uid}','${acEsc(m.nome||m.email).replace(/'/g,"")}')">Remover</button>`:""}</div>`).join("");
+    const pessoas=(r.membros||[]).map(m=>`<div class="eq-pessoa"><div><b>${acEsc(m.nome||m.email)}</b><span>${acEsc(m.email||"")}</span><span class="eq-papel">${m.role==="admin"?"Administrador":m.role==="fiscal"?"Fiscalização (consulta)"+(m.obraNome?" · "+acEsc(m.obraNome):"")+(m.acessoAte?(m.acessoAte<Date.now()?" · acesso encerrado":" · até "+new Date(m.acessoAte).toLocaleDateString("pt-BR")):"")+(m.ultimoAcesso?" · último acesso "+new Date(m.ultimoAcesso).toLocaleDateString("pt-BR"):""):"Membro"}${m.uid===eu.uid?" · você":""}</span></div>${admin&&m.uid!==eu.uid&&m.role!=="admin"?`<button onclick="mgiRemoverMembro('${m.uid}','${acEsc(m.nome||m.email).replace(/'/g,"")}')">Remover</button>`:""}</div>`).join("");
     const pend=(r.convites||[]).map(c=>`<div class="eq-pessoa"><div><b>Convite pendente</b><span>Válido até ${new Date(c.expiraEm).toLocaleDateString("pt-BR")}</span></div>${admin?`<button onclick="mgiCopiarLink('${c.link}')" style="color:var(--cyan)">Copiar link</button><button onclick="mgiCancelarConvite('${c.codigo}')">Cancelar</button>`:""}</div>`).join("");
     const lim=r.limite==null?"ilimitado":r.limite;
     _eqModal(`<h3>👥 Equipe da empresa</h3>
       <p style="margin:0;color:var(--muted);font-size:.84rem">${(r.membros||[]).length} ${(r.membros||[]).length===1?"pessoa":"pessoas"} · limite do plano: ${lim}</p>
-      ${_eqConvite?`<div class="eq-link"><b style="color:var(--text);font-size:.86rem">Convite criado. Envie este link para a pessoa:</b><code>${_eqConvite.link}</code><div><button onclick="mgiCopiarLink('${_eqConvite.link}')">📋 Copiar link</button><a target="_blank" href="https://wa.me/?text=${encodeURIComponent(`Olá! Te convidei para a equipe da ${r.empresaNome||"nossa empresa"} no MGI PRO, o app de qualidade da obra. Crie seu acesso por este link (válido por 7 dias): ${_eqConvite.link}`)}">💬 Enviar pelo WhatsApp</a></div></div>`:""}
+      ${_eqConvite?`<div class="eq-link"><b style="color:var(--text);font-size:.86rem">${_eqConvite.papel==="fiscal"?"Convite da fiscalização criado"+(_eqConvite.obraNome?" ("+acEsc(_eqConvite.obraNome)+")":"")+". Envie este link ao fiscal:":"Convite criado. Envie este link para a pessoa:"}</b><code>${_eqConvite.link}</code><div><button onclick="mgiCopiarLink('${_eqConvite.link}')">📋 Copiar link</button><a target="_blank" href="https://wa.me/?text=${encodeURIComponent(_eqConvite.papel==="fiscal"&&window.mgiMsgConviteFiscal?mgiMsgConviteFiscal(_eqConvite,r.empresaNome):`Olá! Te convidei para a equipe da ${r.empresaNome||"nossa empresa"} no MGI PRO, o app de qualidade da obra. Crie seu acesso por este link (válido por 7 dias): ${_eqConvite.link}`)}">💬 Enviar pelo WhatsApp</a></div></div>`:""}
       <div class="eq-lista">${pessoas}${pend}</div>
-      ${admin?`<button class="ac5-save" onclick="mgiConvidar()">+ Convidar pessoa da equipe</button><button class="ac5-cancel" onclick="mgiConvidar('fiscal')">+ Convidar fiscalização (somente consulta)</button><p style="margin:0;color:var(--muted);font-size:.76rem">Cada pessoa cria o próprio login pelo link e passa a ver e lançar os dados desta empresa. Os registros ficam com o e-mail de quem fez.</p>`:`<p style="margin:0;color:var(--muted);font-size:.8rem">Só o administrador da empresa pode convidar ou remover pessoas.</p>`}
+      ${admin?`<button class="ac5-save" onclick="mgiConvidar()">+ Convidar pessoa da equipe</button><button class="ac5-cancel" onclick="mgiConvidarFiscal()">+ Convidar fiscalização (consulta, assinatura e comentários)</button><button class="ac5-cancel" onclick="mgiAcessosFiscal()">📜 Histórico de acessos da fiscalização</button><p style="margin:0;color:var(--muted);font-size:.76rem">Cada pessoa cria o próprio login pelo link e passa a ver e lançar os dados desta empresa. Os registros ficam com o e-mail de quem fez.</p>`:`<p style="margin:0;color:var(--muted);font-size:.8rem">Só o administrador da empresa pode convidar ou remover pessoas.</p>`}
       <div class="ac5-acoes"><button class="ac5-cancel" onclick="_eqConvite=null;document.getElementById('ficha-modal').remove()">Fechar</button></div>`);
   }catch(e){ _eqModal(`<h3>👥 Equipe da empresa</h3><p style="color:var(--red)">Não foi possível carregar a equipe: ${acEsc(e.message||e)}</p><div class="ac5-acoes"><button class="ac5-cancel" onclick="document.getElementById('ficha-modal').remove()">Fechar</button></div>`); }
 }
@@ -5442,7 +5448,7 @@ if ('serviceWorker' in navigator) {
     var html='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>ATO – '+E(info.trecho||obra.nome||"")+'</title><style>'+css+'</style></head><body>'+
       '<header>'+(emp.logo?'<img src="'+emp.logo+'">':'')+'<div><h1>ATO – Aviso de Término de Obra</h1><h2>Registro fotográfico da reposição de pavimento · PMSP IR-01/2018</h2></div></header>'+
       '<div class="dados"><div><b>Empresa</b>'+E(emp.razao||emp.nome||"")+'</div><div><b>Obra</b>'+E(info.obra||obra.nome||"")+'</div><div><b>Local / trecho</b>'+E(info.trecho||"")+'</div><div><b>Data</b>'+E(info.data?String(info.data).split("-").reverse().join("/"):new Date().toLocaleDateString("pt-BR"))+'</div></div>'+
-      passos+'<div class="ass"><div>'+(sig?'<img src="'+sig+'" style="max-height:48px"><br>':'')+E(info.resp||"Responsável técnico")+'<br>Responsável técnico</div><div><br><br>Fiscalização</div></div></body></html>';
+      passos+'<div class="ass"><div>'+(sig?'<img src="'+sig+'" style="max-height:48px"><br>':'')+E(info.resp||"Responsável técnico")+'<br>Responsável técnico</div><div>'+(function(){ var rec=window.__fvsEdit&&(state.fvsSalvas||[]).find(function(x){ return x.id===window.__fvsEdit; }), a=rec&&rec.assinFiscal; return a&&a.img?'<img src="'+a.img+'" style="max-height:48px"><br>'+E(a.nome||"")+'<br>Fiscalização · '+E(new Date(a.em).toLocaleDateString("pt-BR")):'<br><br>Fiscalização'; })()+'</div></div></body></html>';
     abrirJanelaPDF(html); };
   // aviso da vistoria de 90 dias após o recebimento do pavimento
   function vistorias(){ try{ var rmv=state.removidos||{}, hoje=Date.now(), dia=864e5;
@@ -6483,7 +6489,7 @@ window.mgiTutorial=function(forcar){ if(!forcar&&localStorage.getItem("mgi_tutor
 setTimeout(()=>{ if(window.MGI_USER || location.protocol==="file:") mgiTutorial(false); },2500);
 
 // ───────────────────────── Perfil de consulta (fiscalização) ─────────────────────────
-setTimeout(()=>{ if(!souFiscal()) return; const b=document.createElement("div"); b.className="ro-banner"; b.textContent="👁️ Acesso de consulta: você vê os dados da obra, mas não altera."; document.body.prepend(b);
+setTimeout(()=>{ if(!souFiscal()) return; const b=document.createElement("div"); b.className="ro-banner"; b.textContent="👁️ Acesso da fiscalização: você consulta, assina e comenta, sem alterar os registros."; document.body.prepend(b);
   const s0=window.syncNuvem; window.syncNuvem=function(){}; },3000);
 
 // ───────────────────────── Categoria SST e Meio Ambiente ─────────────────────────
@@ -7549,6 +7555,7 @@ window.mgiMatVoz=function(){ if(ro()) return; mgiMTAPI.ler();
 // MGI PRO · v60: duração real do DDS, lembrete de ações vencidas com cobrança por responsável, painel de FVS e DDS no relatório mensal
 // MGI PRO · v61: editar e excluir em todas as ferramentas; quem registrou e quem alterou cada registro, com histórico
 // MGI PRO · v62: DDS com horário de aplicação e duração sempre registrados (tela, ata, lista e WhatsApp); fotos inteiras para o carimbo aparecer
+// MGI PRO · v107: fiscalização com obra liberada, assinatura e comentários no celular do fiscal, avisos e histórico de acessos
 // MGI PRO · v106: novo seletor de serviços da FVS (busca, recentes, etapas e lista em cartões)
 // MGI PRO · v105: PET dos serviços de vala e pavimento atualizado pela IR-01/2018 e PET das fichas Recebimento do Pavimento e ATO
 // MGI PRO · v104: vala e pavimento pela PMSP IR-01/2018 (100% PN, CBR > 12%, régua de 3 m ≤ 5 mm, largura de recomposição, laudo CCO); novas fichas Recebimento do Pavimento e ATO fotográfico com PDF; aviso da vistoria de 90 dias
@@ -8971,7 +8978,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
   if(typeof carregarFVS==="function"){ var _cf=carregarFVS; window.carregarFVS=carregarFVS=function(id){ var r=_cf.apply(this,arguments); if(id!=="__rasc_fvs"&&state.currentService&&state.currentService.id===(((state.fvsSalvas||[]).find(function(x){ return x.id===id; })||{}).serviceId)){ window.__fvsEdit=id; window.__fvsRascId=id; } return r; }; }
   if(typeof salvarFVS==="function"){ var _sf=salvarFVS; window.salvarFVS=salvarFVS=function(){ var n=(state.fvsSalvas||[]).length, ed=window.__fvsEdit, ch=window.__fvsRascId; var r=_sf.apply(this,arguments);
       if((state.fvsSalvas||[]).length>n){ var novo=state.fvsSalvas[state.fvsSalvas.length-1];
-        if(ed){ var velho=state.fvsSalvas.find(function(x){ return x.id===ed; }); if(velho&&velho.serviceId===novo.serviceId){ novo.id=ed; ["_cri","_hist","_med"].forEach(function(k){ if(velho[k]) novo[k]=velho[k]; }); try{ novo.fotosUrl=urlsIguais(novo.fotos,velho); }catch(e){} /* v98: link de cada foto acompanha a foto certa */
+        if(ed){ var velho=state.fvsSalvas.find(function(x){ return x.id===ed; }); if(velho&&velho.serviceId===novo.serviceId){ novo.id=ed; ["_cri","_hist","_med","assinFiscal","comentariosFiscal"].forEach(function(k){ if(velho[k]) novo[k]=velho[k]; }); try{ novo.fotosUrl=urlsIguais(novo.fotos,velho); }catch(e){} /* v98: link de cada foto acompanha a foto certa */
             state.fvsSalvas=state.fvsSalvas.filter(function(x){ return x!==velho; }); try{ salvarFVSLS(); }catch(e){} } }
         window.__fvsEdit=novo.id; apagar(KF); R.tirar("fvs",ch); window.__fvsRascId=novo.id; }
       return r; }; }
@@ -9618,5 +9625,211 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
 </script>
 <style>.ch-tit{display:flex;align-items:center;gap:8px}.ch-tit img{height:40px;width:auto}.ch-tit .sg-ouvir{margin-left:auto}
 .ch-modal .ch-m.assistant{position:relative;margin-left:36px!important}.ch-modal .ch-m.assistant::before{content:"";position:absolute;left:-36px;top:0;width:30px;height:42px;background:url(sigi/usando-celular.webp) center/contain no-repeat}</style>
+<script>
+// ═════════════════════════════════════════════════════════════════════════════
+// MGI PRO · v107: Fiscalização — dados só da obra liberada, painel do fiscal,
+// assinatura e comentários pelo celular do fiscal, avisos para a equipe,
+// convite com obra e validade e histórico de acessos.
+// ═════════════════════════════════════════════════════════════════════════════
+(function(){
+var FL=["diarios","fvsSalvas","liberacoes"];
+var NOME={diarios:"Diário de obra",fvsSalvas:"FVS",liberacoes:"Liberação de frente"};
+function souF(){ return !!(window.MGI_USER&&window.MGI_USER.role==="fiscal"); }
+function E(v){ return String(v==null?"":v).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function ts(v){ var n=Date.parse(v||""); return isNaN(n)?0:n; }
+function dBR(v){ if(!v) return ""; var s=String(v); if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s.split("-").reverse().join("/"); var t=ts(s)||(+v); return t?new Date(t).toLocaleDateString("pt-BR"):""; }
+function dhBR(v){ var t=ts(v)||(+v); return t?new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):""; }
+function fn(n){ return firebase.app().functions("southamerica-east1").httpsCallable(n); }
+function obraNomeDe(id){ var o=(state.obras||[]).find(function(x){ return x.id===id; }); return o?o.nome:""; }
+function rotulo(lista,r){ if(!r) return ""; if(lista==="diarios") return "Diário de "+dBR(r.data); if(lista==="fvsSalvas") return "FVS · "+(r.serviceName||"Serviço")+((r.info&&r.info.data)?" · "+dBR(r.info.data):""); if(lista==="liberacoes") return "Liberação · "+(r.frente||"Frente")+(r.data?" · "+dBR(r.data):""); return NOME[lista]||""; }
+function achar(lista,id){ return (state[lista]||[]).find(function(x){ return x&&x.id===id; }); }
+function ehATO(r){ var s=(typeof SERVICOS!=="undefined")&&SERVICOS.find(function(x){ return x.id===r.serviceId; }); return !!(s&&s.ato); }
+function temAssFiscal(lista,r){ if(!r) return false; if(r.assinFiscal&&r.assinFiscal.img) return true; if(lista==="diarios") return !!r.signFiscalImg; if(lista==="liberacoes") return !!(r.assin&&r.assin.fiscal&&r.assin.fiscal.img); return false; }
+function toast(t,acao){ var b=document.createElement("div"); b.className="fz-toast"; b.innerHTML=t; if(acao){ b.style.cursor="pointer"; b.onclick=function(){ b.remove(); acao(); }; } document.body.appendChild(b); setTimeout(function(){ b.classList.add("on"); },30); setTimeout(function(){ b.classList.remove("on"); setTimeout(function(){ b.remove(); },400); },6500); }
+function salvarTudo(){ try{ if(typeof mgiSalvarLocal==="function") mgiSalvarLocal(); }catch(e){} try{ if(typeof syncNuvem==="function") syncNuvem(); }catch(e){} }
+
+// ── Junta assinatura e comentários da fiscalização (nada se perde na edição ou na sincronização) ──
+window.mgiFundirFiscal=function(dest,src){
+  if(!dest||!src||dest===src) return false; var mud=false;
+  if(Array.isArray(src.comentariosFiscal)&&src.comentariosFiscal.length){ var L=Array.isArray(dest.comentariosFiscal)?dest.comentariosFiscal.slice():[], ids={}; L.forEach(function(c){ if(c&&c.id) ids[c.id]=1; });
+    src.comentariosFiscal.forEach(function(c){ if(c&&c.id&&!ids[c.id]){ L.push(c); ids[c.id]=1; mud=true; } }); if(mud){ L.sort(function(a,b){ return ts(a.em)-ts(b.em); }); dest.comentariosFiscal=L; } }
+  if(src.assinFiscal&&src.assinFiscal.img&&!(dest.assinFiscal&&dest.assinFiscal.img)){ dest.assinFiscal=src.assinFiscal; mud=true; }
+  var a=dest.assinFiscal;
+  if(a&&a.img){
+    if(dest.signFiscalImg!==undefined||src.signFiscalImg!==undefined||dest.signRT!==undefined){ if(dest.signFiscalImg!==a.img){ dest.signFiscalImg=a.img; dest.signFiscal=a.nome||dest.signFiscal; mud=true; } }
+    if(dest.assin||src.assin){ dest.assin=dest.assin||{}; if(!dest.assin.fiscal||dest.assin.fiscal.img!==a.img){ dest.assin.fiscal={nome:a.nome||"",img:a.img,em:a.em||""}; mud=true; } }
+  }
+  return mud;
+};
+
+// ── Carrega os dados do fiscal pela função do servidor (só a obra liberada) ──
+window._mgiFiscalViaFn=false;
+window.mgiFiscalCarregar=async function(){
+  try{
+    var r=(await fn("fiscalDados")({})).data||{}, d=r.dados||{}, p=r.perfil||{};
+    window._mgiFiscalViaFn=true; window.MGI_FISCAL=p;
+    ["obras","diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais","trechos","locais","docsCtl","fichasCustom"].forEach(function(k){ if(Array.isArray(d[k])) state[k]=d[k]; });
+    ["criterios","acoesCtl"].forEach(function(k){ if(d[k]) state[k]=d[k]; }); if(d.empresaCfg) state.empresaCfg=d.empresaCfg;
+    if(p.obraId) state.obraAtual=p.obraId; else if(!(state.obras||[]).some(function(o){ return o.id===state.obraAtual; })) state.obraAtual=(state.obras[0]||{}).id||null;
+    try{ if(typeof aplicarFichasCustom==="function") aplicarFichasCustom(); }catch(e){}
+    try{ if(typeof mgiSalvarLocal==="function") mgiSalvarLocal(); }catch(e){}
+    try{ renderObras(); }catch(e){}
+    try{ if(state.currentModule==="inicio"&&typeof renderInicio==="function") renderInicio(); }catch(e){}
+    try{ atualizarStatusSync("👁️ Consulta atualizada","var(--muted)"); }catch(e){}
+    window.mgiFiscalNotificar&&mgiFiscalNotificar();
+    return true;
+  }catch(e){
+    var c=String(e&&e.code||""), m=String(e&&e.message||e);
+    if(c.indexOf("permission-denied")>=0&&/terminou|encerr/i.test(m)){ fimAcesso(m); return true; }
+    if(c.indexOf("unauthenticated")>=0) return true;
+    return false; // servidor ainda sem a função: usa a leitura antiga
+  }
+};
+function fimAcesso(m){ var o=document.createElement("div"); o.className="fz-fim"; o.innerHTML='<div><div style="font-size:2.4rem">🔒</div><h3>Acesso de consulta encerrado</h3><p>'+E(m)+'</p><button class="ac5-save" onclick="try{firebase.auth().signOut()}catch(e){};location.href=\'login.html\'">Sair</button></div>'; document.body.appendChild(o);
+  ["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais","obras"].forEach(function(k){ state[k]=[]; }); try{ mgiSalvarLocal(); }catch(e){} }
+
+// ── Assinar e comentar ──
+window.mgiFiscalAssinar=function(lista,id){
+  if(!souF()) return; var r=achar(lista,id); if(!r) return; if(temAssFiscal(lista,r)){ alert("Este registro já foi assinado pela fiscalização."); return; }
+  var nome=(window.MGI_USER&&window.MGI_USER.nome)||((window.MGI_FISCAL||{}).nome)||"";
+  mgiPadAssinatura("Assinatura da fiscalização · "+rotulo(lista,r),async function(img){
+    try{ toast("⏳ Enviando assinatura..."); var res=(await fn("fiscalAcao")({acao:"assinar",lista:lista,id:id,img:img,nome:nome})).data||{}; var i=(state[lista]||[]).findIndex(function(x){ return x&&x.id===id; }); if(i>=0&&res.d) state[lista][i]=res.d; try{ mgiSalvarLocal(); }catch(e){}
+      toast("✅ Registro assinado. A equipe recebe o aviso."); reabrir(lista,id); }
+    catch(e){ alert("Não foi possível assinar: "+(e.message||e)); } });
+};
+window.mgiFiscalComentar=function(lista,id){
+  var r=achar(lista,id); if(!r) return; var f=souF();
+  var ov=document.createElement("div"); ov.className="fz-ov"; ov.innerHTML='<div class="fz-box"><b>'+(f?"💬 Comentário da fiscalização":"💬 Responder à fiscalização")+'</b><span>'+E(rotulo(lista,r))+'</span><textarea maxlength="1500" placeholder="'+(f?"Ex.: Faltou a foto da régua no trecho 3. Favor complementar.":"Ex.: Foto complementada no registro. Obrigado.")+'"></textarea><div class="ac5-acoes"><button class="ac5-cancel" data-a="c">Cancelar</button><button class="ac5-save" data-a="e">Enviar</button></div></div>';
+  document.body.appendChild(ov); var ta=ov.querySelector("textarea"); setTimeout(function(){ ta.focus(); },50);
+  ov.querySelector('[data-a="c"]').onclick=function(){ ov.remove(); };
+  ov.querySelector('[data-a="e"]').onclick=async function(){ var t=ta.value.trim(); if(!t){ ta.focus(); return; } this.disabled=true;
+    try{
+      if(f){ var res=(await fn("fiscalAcao")({acao:"comentar",lista:lista,id:id,texto:t,nome:(window.MGI_USER&&window.MGI_USER.nome)||""})).data||{}; var i=(state[lista]||[]).findIndex(function(x){ return x&&x.id===id; }); if(i>=0&&res.d) state[lista][i]=res.d; try{ mgiSalvarLocal(); }catch(e){} }
+      else { var u=window.MGI_USER||{}, agora=new Date().toISOString(); r.comentariosFiscal=(Array.isArray(r.comentariosFiscal)?r.comentariosFiscal:[]).concat([{id:"cf_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),autor:"equipe",nome:u.nome||u.email||"Equipe",email:u.email||"",texto:t,em:agora}]); r.atualizadoEm=agora; marcarVisto(); salvarTudo(); }
+      ov.remove(); toast(f?"✅ Comentário enviado para a equipe.":"✅ Resposta registrada."); reabrir(lista,id);
+    }catch(e){ this.disabled=false; alert("Não foi possível enviar: "+(e.message||e)); } };
+};
+function reabrir(lista,id){ var m=document.getElementById("ficha-modal"); var V={diarios:"mgiDiarioVer",fvsSalvas:"mgiFVSVer",liberacoes:"mgiLibVer"}[lista];
+  if(m&&m.querySelector(".fz-sec[data-id='"+id+"']")&&typeof window[V]==="function") window[V](id); else if(m&&m.querySelector(".fz-painel")) mgiFiscalPainel();
+  try{ if(state.currentModule==="inicio"&&typeof renderInicio==="function") renderInicio(); }catch(e){} }
+
+// ── Seção "Fiscalização" dentro de cada registro (diário, FVS e liberação) ──
+function secao(lista,r){
+  var f=souF(), a=r.assinFiscal, cs=Array.isArray(r.comentariosFiscal)?r.comentariosFiscal:[];
+  var ass=temAssFiscal(lista,r)?'<div class="fz-ass">'+(a&&a.img?'<img src="'+a.img+'" alt="Assinatura da fiscalização">':(lista==="diarios"&&r.signFiscalImg?'<img src="'+r.signFiscalImg+'" alt="Assinatura da fiscalização">':''))+'<span>✅ Assinado pela fiscalização'+(a&&a.nome?" · "+E(a.nome):"")+(a&&a.em?" · "+dhBR(a.em):"")+'</span></div>'
+    :'<div class="fz-pend">✍️ Sem assinatura da fiscalização</div>';
+  var th=cs.length?'<div class="fz-th">'+cs.map(function(c){ return '<div class="fz-c '+(c.autor==="fiscal"?"fz-cf":"fz-ce")+'"><b>'+(c.autor==="fiscal"?"👁️ Fiscalização":"👷 Equipe")+' · '+E(c.nome||c.email||"")+'</b><p>'+E(c.texto)+'</p><span>'+dhBR(c.em)+'</span></div>'; }).join("")+'</div>':'';
+  var bt=f?((temAssFiscal(lista,r)?'':'<button class="ac5-save" onclick="mgiFiscalAssinar(\''+lista+'\',\''+r.id+'\')">✍️ Assinar como fiscalização</button>')+'<button class="ac5-cancel" onclick="mgiFiscalComentar(\''+lista+'\',\''+r.id+'\')">💬 Comentar</button>')
+    :(cs.length?'<button class="ac5-cancel" onclick="mgiFiscalComentar(\''+lista+'\',\''+r.id+'\')">💬 Responder à fiscalização</button>':'');
+  if(!f&&!cs.length&&!(a&&a.img)) return "";
+  return '<div class="ddv-s fz-sec" data-id="'+E(r.id)+'"><h4>👁️ Fiscalização</h4>'+ass+th+(bt?'<div class="fz-bts">'+bt+'</div>':'')+'</div>';
+}
+[["mgiDiarioVer","diarios"],["mgiFVSVer","fvsSalvas"],["mgiLibVer","liberacoes"]].forEach(function(p){
+  var o=window[p[0]]; if(typeof o!=="function"||o._fz) return;
+  var g=function(id){ var res=o.apply(this,arguments); try{ var r=achar(p[1],id), m=document.getElementById("ficha-modal"); if(r&&m){ var h=secao(p[1],r); if(h){ var box=m.querySelector(".fm-box"), ac=box&&box.querySelector(".ac5-acoes:last-of-type"); var w=document.createElement("div"); w.innerHTML=h; if(ac) ac.parentNode.insertBefore(w.firstChild,ac); else if(box) box.appendChild(w.firstChild); } if(p[1]==="fvsSalvas"||p[1]==="liberacoes"||p[1]==="diarios") marcarVistoRegistro(r); } }catch(e){} return res; };
+  g._fz=1; window[p[0]]=g; try{ if(p[0]==="mgiDiarioVer") mgiDiarioVer=g; }catch(e){}
+});
+
+// ── Avisos: novidades da fiscalização para a equipe (e respostas da equipe para o fiscal) ──
+function chaveVisto(){ return "mgi_fz_visto_"+((window.MGI_USER&&window.MGI_USER.tenantId)||"")+"_"+((window.MGI_USER&&window.MGI_USER.uid)||""); }
+function visto(){ return +localStorage.getItem(chaveVisto())||0; }
+function marcarVisto(){ try{ localStorage.setItem(chaveVisto(),String(Date.now())); }catch(e){} }
+function marcarVistoRegistro(r){ /* a visualização do registro já conta como visto quando é o mais recente */ }
+function novidades(){ var f=souF(), lim=visto(), out=[];
+  FL.forEach(function(k){ (state[k]||[]).forEach(function(r){ if(!r) return;
+    (r.comentariosFiscal||[]).forEach(function(c){ if(c&&(f?c.autor!=="fiscal":c.autor==="fiscal")&&ts(c.em)>lim) out.push({lista:k,r:r,em:ts(c.em),txt:(f?"👷 Equipe respondeu":"💬 Fiscalização comentou")+" · "+rotulo(k,r)}); });
+    if(!f&&r.assinFiscal&&r.assinFiscal.img&&ts(r.assinFiscal.em)>lim) out.push({lista:k,r:r,em:ts(r.assinFiscal.em),txt:"✍️ Fiscalização assinou · "+rotulo(k,r)}); }); });
+  return out.sort(function(a,b){ return b.em-a.em; }); }
+window.mgiFiscalNovidades=novidades;
+var _ultimoAviso=0;
+window.mgiFiscalNotificar=function(){ try{ if(!window.MGI_USER) return; var n=novidades(); if(!n.length) return; var top=n[0].em; if(top<=_ultimoAviso) return; _ultimoAviso=top;
+  toast(n.length===1?E(n[0].txt):E(n[0].txt)+" <b>+"+(n.length-1)+"</b>",function(){ mgiFiscalPainel(); }); try{ if(state.currentModule==="inicio"&&typeof renderInicio==="function") renderInicio(); }catch(e){} }catch(e){} };
+
+// ── Painel da fiscalização ──
+function registrosObra(){ var ob=state.obraAtual||null, out=[]; FL.forEach(function(k){ (state[k]||[]).forEach(function(r){ if(r&&(!ob||!r.obraId||r.obraId===ob)) out.push({lista:k,r:r,em:Math.max(ts(r.atualizadoEm),ts(r.savedAt),ts(r.data))}); }); }); return out.sort(function(a,b){ return b.em-a.em; }); }
+function linha(x,extra){ var V={diarios:"mgiDiarioVer",fvsSalvas:"mgiFVSVer",liberacoes:"mgiLibVer"}[x.lista], nc=(x.r.comentariosFiscal||[]).length;
+  return '<div class="fz-l"><div class="fz-lt"><b>'+E(rotulo(x.lista,x.r))+'</b><span>'+(temAssFiscal(x.lista,x.r)?'✅ assinado':'✍️ sem assinatura')+(nc?' · 💬 '+nc:'')+(extra||'')+'</span></div><div class="fz-lb"><button onclick="'+V+'(\''+x.r.id+'\')">Abrir</button>'+(souF()&&!temAssFiscal(x.lista,x.r)?'<button class="fz-pri" onclick="mgiFiscalAssinar(\''+x.lista+'\',\''+x.r.id+'\')">Assinar</button>':'')+'<button onclick="mgiFiscalComentar(\''+x.lista+'\',\''+x.r.id+'\')">💬</button></div></div>'; }
+window.mgiFiscalPainel=function(){
+  var f=souF(), regs=registrosObra(), nov=novidades(), p=window.MGI_FISCAL||{};
+  var fvs=(state.fvsSalvas||[]).filter(function(x){ return !state.obraAtual||!x.obraId||x.obraId===state.obraAtual; });
+  var nNC=0; fvs.forEach(function(x){ Object.keys(x.respostas||{}).forEach(function(k){ if(x.respostas[k]==="NC") nNC++; }); });
+  var pend=regs.filter(function(x){ return !temAssFiscal(x.lista,x.r)&&(x.lista!=="fvsSalvas"||ehATO(x.r)); }).slice(0,12);
+  var comCom=regs.filter(function(x){ return (x.r.comentariosFiscal||[]).length||(x.r.assinFiscal&&x.r.assinFiscal.img); }).slice(0,30);
+  var h='<div class="fz-painel"><h3>👁️ '+(f?"Painel da fiscalização":"Fiscalização da obra")+'</h3>'+
+    '<p class="fz-sub">'+E(obraNomeDe(state.obraAtual)||p.obraNome||"Obra")+(f&&p.acessoAte?' · acesso até '+dBR(p.acessoAte):'')+'</p>'+
+    (nov.length?'<div class="fz-nov"><b>🔔 Novidades</b>'+nov.slice(0,8).map(function(x){ return '<div>'+E(x.txt)+' <span>'+dhBR(x.em)+'</span></div>'; }).join("")+'</div>':'')+
+    '<div class="fz-kpi"><div><b>'+fvs.length+'</b><span>FVS</span></div><div><b style="color:var(--red)">'+nNC+'</b><span>itens não conformes</span></div><div><b>'+(state.diarios||[]).filter(function(x){ return !state.obraAtual||!x.obraId||x.obraId===state.obraAtual; }).length+'</b><span>diários</span></div><div><b>'+(state.liberacoes||[]).filter(function(x){ return !state.obraAtual||!x.obraId||x.obraId===state.obraAtual; }).length+'</b><span>liberações</span></div></div>'+
+    (f?'<h4>✍️ Aguardando assinatura da fiscalização</h4>'+(pend.length?pend.map(function(x){ return linha(x); }).join(""):'<p class="fz-sub">Nada pendente. 👍</p>'):'')+
+    (f?'<h4>🕘 Últimos registros</h4>'+(regs.slice(0,10).map(function(x){ return linha(x); }).join("")||'<p class="fz-sub">Nenhum registro ainda.</p>')
+      :'<h4>💬 Comentários e assinaturas da fiscalização</h4>'+(comCom.map(function(x){ var u=(x.r.comentariosFiscal||[]).slice(-1)[0]; return linha(x,u?'<br><i>“'+E(String(u.texto).slice(0,90))+'”</i>':''); }).join("")||'<p class="fz-sub">A fiscalização ainda não comentou nem assinou registros desta obra.</p>'))+
+    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="document.getElementById(\'ficha-modal\').remove()">Fechar</button></div></div>';
+  var m=document.getElementById("ficha-modal"); if(!m){ m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); } m.onclick=function(e){ if(e.target===m) m.remove(); }; m.innerHTML='<div class="fm-box rg-box">'+h+'</div>'; m.scrollTop=0;
+  marcarVisto(); try{ if(state.currentModule==="inicio"&&typeof renderInicio==="function") setTimeout(renderInicio,50); }catch(e){}
+};
+
+// ── Cartão no Início ──
+setTimeout(function(){ var o=window.renderInicio; if(typeof o!=="function"||o._fz) return; var g=function(){ var r=o.apply(this,arguments); try{ cartaoInicio(); }catch(e){} return r; }; g._fz=1; window.renderInicio=g; try{ renderInicio=g; }catch(e){} },0);
+function cartaoInicio(){ var root=document.getElementById("inicio-root"); if(!root||!window.MGI_USER) return; var f=souF(), nov=novidades();
+  var temFisc=f||FL.some(function(k){ return (state[k]||[]).some(function(r){ return r&&((r.comentariosFiscal||[]).length||(r.assinFiscal&&r.assinFiscal.img)); }); });
+  if(!temFisc) return; var pend=f?registrosObra().filter(function(x){ return !temAssFiscal(x.lista,x.r)&&(x.lista!=="fvsSalvas"||ehATO(x.r)); }).length:0;
+  var c=document.createElement("div"); c.className="fz-card"; c.onclick=mgiFiscalPainel;
+  c.innerHTML='<div class="fz-ic">👁️</div><div><b>'+(f?"Painel da fiscalização":"Fiscalização")+'</b><span>'+(f?(pend?pend+" registro(s) aguardando sua assinatura":"Nenhuma assinatura pendente")+(nov.length?" · "+nov.length+" resposta(s) da equipe":""):(nov.length?nov.length+" novidade(s): comentários ou assinaturas":"Comentários e assinaturas da fiscalização"))+'</span></div>'+(nov.length?'<em>'+nov.length+'</em>':'<i>›</i>');
+  root.insertBefore(c,root.firstChild); }
+
+// ── Liberação: ao salvar, mantém assinatura e comentários da fiscalização ──
+setTimeout(function(){ var o=window.mgiLibSalvar; if(typeof o!=="function"||o._fz) return; var g=function(){ try{ if(window.mgiLibAPI){ mgiLibAPI.ler(); var L=mgiLibAPI.get(), ex=L&&(state.liberacoes||[]).find(function(x){ return x.id===L.id; }); if(ex) mgiFundirFiscal(L,ex); } }catch(e){} return o.apply(this,arguments); }; g._fz=1; window.mgiLibSalvar=g; },0);
+
+// ── Convite da fiscalização: obra, validade e mensagem própria ──
+window.mgiConvidarFiscal=function(){
+  var obras=state.obras||[]; if(!obras.length){ alert("Cadastre a obra antes de convidar a fiscalização."); return; }
+  var ate=new Date(Date.now()+180*864e5).toISOString().slice(0,10);
+  _eqModal('<h3>👁️ Convidar fiscalização</h3><p style="margin:0;color:var(--muted);font-size:.84rem">O fiscal vê só a obra escolhida, sem alterar nada. Ele pode assinar e comentar os registros pelo próprio celular.</p>'+
+    '<label class="fz-lab">Obra<select id="fz-obra" class="input-f">'+obras.map(function(o){ return '<option value="'+E(o.id)+'"'+(o.id===state.obraAtual?' selected':'')+'>'+E(o.nome)+'</option>'; }).join("")+'</select></label>'+
+    '<label class="fz-lab">Nome do fiscal (opcional)<input id="fz-nome" class="input-f" placeholder="Ex.: Eng. Carlos Souza"></label>'+
+    '<label class="fz-lab">Acesso válido até<input id="fz-ate" type="date" class="input-f" value="'+ate+'"></label>'+
+    '<p style="margin:0;color:var(--muted);font-size:.76rem">Na data final o acesso é encerrado sozinho. Você pode remover antes, em Equipe.</p>'+
+    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiEquipeAbrir()">Voltar</button><button class="ac5-save" onclick="mgiConvidarFiscalOk()">Gerar convite</button></div>');
+};
+window.mgiConvidarFiscalOk=async function(){
+  var ob=document.getElementById("fz-obra").value, at=document.getElementById("fz-ate").value, nm=document.getElementById("fz-nome").value.trim();
+  var ms=at?new Date(at+"T23:59:59").getTime():null; if(ms&&ms<Date.now()){ alert("A data final precisa ser futura."); return; }
+  try{ var r=(await fn("criarConvite")({papel:"fiscal",obraId:ob,obraNome:obraNomeDe(ob),acessoAte:ms,nomeFiscal:nm})).data; _eqConvite=Object.assign({},r,{papel:"fiscal",obraNome:obraNomeDe(ob),acessoAte:ms,nomeFiscal:nm}); }
+  catch(e){ alert(e.message||e); return; } mgiEquipeAbrir();
+};
+window.mgiMsgConviteFiscal=function(c,empresa){ return "Prezado(a)"+(c.nomeFiscal?" "+c.nomeFiscal:"")+",\n\na "+(empresa||"empresa contratada")+" disponibiliza à fiscalização o acesso de consulta aos registros da qualidade da obra "+(c.obraNome||"")+" no MGI PRO: fichas de verificação de serviço (FVS), diário de obra, liberações de frente e ATO.\n\nPelo acesso, é possível consultar os registros, assinar e deixar comentários pelo próprio celular, sem alterar os dados lançados pela equipe.\n\nPara acessar, crie seu login por este link (válido por 7 dias):\n"+c.link+(c.acessoAte?"\n\nO acesso fica ativo até "+new Date(c.acessoAte).toLocaleDateString("pt-BR")+".":"")+"\n\nAtenciosamente."; };
+
+// ── Histórico de acessos da fiscalização ──
+window.mgiAcessosFiscal=async function(){
+  _eqModal('<h3>📜 Acessos da fiscalização</h3><p class="pi-nada">Carregando...</p>');
+  try{ var r=(await fn("listarAcessosFiscal")({})).data||{}, L=r.acessos||[];
+    var ac={consulta:"Consultou os registros",assinar:"Assinou",comentar:"Comentou"};
+    _eqModal('<h3>📜 Acessos da fiscalização</h3><p style="margin:0;color:var(--muted);font-size:.8rem">Consultas (no máximo uma a cada 30 minutos), assinaturas e comentários.</p><div class="eq-lista">'+(L.map(function(a){ var reg=a.registroId?achar(a.lista,a.registroId):null; return '<div class="eq-pessoa"><div><b>'+E(a.nome||a.email)+'</b><span>'+E(ac[a.acao]||a.acao)+(reg?" · "+E(rotulo(a.lista,reg)):(a.lista?" · "+E(NOME[a.lista]||""):""))+'</span><span class="eq-papel">'+dhBR(a.ms)+(a.obraNome?" · "+E(a.obraNome):"")+'</span></div></div>'; }).join("")||'<p class="pi-nada">Nenhum acesso registrado ainda.</p>')+'</div><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiEquipeAbrir()">Voltar</button></div>');
+  }catch(e){ _eqModal('<h3>📜 Acessos da fiscalização</h3><p style="color:var(--muted)">O histórico fica disponível depois da atualização do servidor (v107).</p><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiEquipeAbrir()">Voltar</button></div>'); }
+};
+})();
+</script>
+<style>
+.fz-toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,30px);opacity:0;z-index:9999;max-width:92vw;background:#0B1B33;color:#fff;border:1px solid rgba(20,206,141,.5);border-radius:14px;padding:11px 15px;font:600 .88rem Barlow,Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:all .35s}
+.fz-toast.on{opacity:1;transform:translate(-50%,0)}
+.fz-ov{position:fixed;inset:0;z-index:9998;background:rgba(3,10,25,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.fz-box{width:100%;max-width:520px;background:var(--bg2);border:1px solid var(--border);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:8px;color:var(--text)}
+.fz-box span{color:var(--muted);font-size:.8rem}.fz-box textarea{min-height:120px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);padding:10px;font:15px Barlow,Arial,sans-serif}
+.fz-sec .fz-ass{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fz-sec .fz-ass img{height:56px;background:#fff;border-radius:8px;padding:3px;border:1px solid var(--border2)}.fz-sec .fz-ass span{font-size:.82rem;color:var(--green);font-weight:700}
+.fz-pend{font-size:.82rem;color:var(--muted)}
+.fz-th{display:flex;flex-direction:column;gap:6px;margin-top:6px}.fz-c{border-radius:12px;padding:8px 10px;font-size:.84rem}.fz-c b{font-size:.74rem}.fz-c p{margin:3px 0;white-space:pre-wrap}.fz-c span{font-size:.7rem;color:var(--muted)}
+.fz-cf{background:rgba(16,125,224,.10);border:1px solid rgba(16,125,224,.35)}.fz-ce{background:rgba(20,206,141,.08);border:1px solid rgba(20,206,141,.35);margin-left:18px}
+.fz-bts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.fz-bts button{flex:1;min-width:150px}
+.fz-painel h3{margin:0}.fz-painel h4{margin:14px 0 6px;font:800 .86rem Barlow,sans-serif}.fz-sub{margin:2px 0 0;color:var(--muted);font-size:.82rem}
+.fz-nov{margin-top:10px;background:rgba(247,183,51,.10);border:1px solid rgba(247,183,51,.45);border-radius:12px;padding:8px 10px;font-size:.82rem;display:flex;flex-direction:column;gap:3px}.fz-nov span{color:var(--muted);font-size:.72rem}
+.fz-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.fz-kpi div{background:var(--bg2);border:1px solid var(--border2);border-radius:12px;padding:8px 4px;text-align:center}.fz-kpi b{display:block;font-size:1.2rem}.fz-kpi span{font-size:.66rem;color:var(--muted)}
+.fz-l{display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid var(--border2);background:var(--bg2);border-radius:12px;padding:9px 10px;margin-bottom:6px}
+.fz-lt{min-width:0}.fz-lt b{display:block;font-size:.86rem}.fz-lt span{font-size:.74rem;color:var(--muted)}.fz-lb{display:flex;gap:5px;flex-shrink:0}
+.fz-lb button{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 10px;font:700 .74rem Barlow,sans-serif;cursor:pointer}.fz-lb .fz-pri{background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff;border-color:transparent}
+.fz-card{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:13px 14px;border-radius:16px;cursor:pointer;background:linear-gradient(135deg,rgba(16,125,224,.14),rgba(20,206,141,.10));border:1px solid rgba(16,125,224,.45)}
+.fz-card .fz-ic{font-size:1.5rem}.fz-card b{display:block;font-size:.95rem;color:var(--text)}.fz-card span{font-size:.78rem;color:var(--muted)}.fz-card>div:nth-child(2){flex:1}.fz-card em{font-style:normal;background:var(--red);color:#fff;border-radius:999px;min-width:24px;text-align:center;padding:2px 7px;font-weight:800;font-size:.8rem}.fz-card i{font-style:normal;font-size:1.4rem;color:var(--muted)}
+.fz-lab{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:700;color:var(--muted)}
+.fz-fim{position:fixed;inset:0;z-index:10000;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}.fz-fim>div{max-width:380px;display:flex;flex-direction:column;gap:10px;align-items:center}
+</style>
+
 </body>
 </html>
