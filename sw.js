@@ -3,7 +3,7 @@
 
 // IMPORTANTE: ao publicar nova versão do app, incremente este número.
 // Isso força todos os dispositivos a baixarem a versão nova (limpa cache antigo).
-const CACHE_NAME = 'mgi-pro-v116';
+const CACHE_NAME = 'mgi-pro-v117';
 
 const ASSETS = [
   './manifest.json',
@@ -68,6 +68,9 @@ self.addEventListener('fetch', event => {
   try { const u = new URL(event.request.url); if (/\/(admin|login|demo)\.html$/.test(u.pathname) || /\/version\.json$/.test(u.pathname)) return; } catch(e) {}
 
   const req = event.request;
+
+  // v117: vídeos (aulas) vão direto pela rede, com suporte a avanço/retrocesso; não entram no cache
+  if (/\.mp4(\?|$)/.test(req.url) || req.headers.has('range')) return;
 
   // Nunca intercepta chamadas externas (API, Firebase, Google)
   if (req.url.includes('api.anthropic.com') ||
