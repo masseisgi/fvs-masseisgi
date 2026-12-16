@@ -5406,7 +5406,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=117; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=118; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -10810,8 +10810,11 @@ setTimeout(function(){
 
 <script>
 // MGI PRO · v117: Videoaula com o Sigi dentro do app (12 capítulos, progresso salvo no aparelho, botão "▶ Aula" nas telas)
+// MGI PRO · v118: aulas de execução de serviço (desenhos técnicos animados pelas NTS) na videoaula e no botão "🎬 Como executar" da FVS
 (function(){
 var AULAS=[["c01", "Primeiros passos", 75.9, "Empresa, logo, área de atuação, carimbo das fotos e equipe."], ["c02", "O painel do Início", 65.9, "Indicadores, filtros, ações vencidas e notificações."], ["c03", "Liberação de frente", 58.2, "Checklist antes de iniciar o serviço, com voz e assinaturas."], ["c04", "FVS: ficha de verificação", 95.9, "Escolher o serviço, marcar C/NC, fotos, falar a inspeção, assinar e gerar o PDF."], ["c05", "Ações corretivas", 54.8, "5W2H com IA, painel de ações e causa raiz."], ["c06", "Diário de obra", 56.7, "Contar como foi o dia, atalhos, clima, equipe e PDF."], ["c07", "Materiais e rastreabilidade", 35.0, "Ler a nota fiscal, inspeção de recebimento e trechos aplicados."], ["c08", "DDS", 45.8, "Tema livre ou por serviço, perguntas e assinaturas."], ["c09", "Auditoria interna", 39.0, "Normas, dados, checklist e plano de ação."], ["c10", "Medição de serviços", 96.2, "Contrato, planilha, critérios, lançamentos, boletim, curva S e mapa."], ["c11", "Controles de obra", 86.3, "DCP passo a passo, concreto, cadastro de PVs e treinamentos."], ["c12", "Relatórios, registros e o Sigi", 73.4, "Relatórios, registros, ferramentas, Pergunte ao Sigi e fiscalização."]];
+var EXEC=[["x-vala","Escavação e escoramento de vala",275.8,"Interferências, largura, recobrimento, faixa livre, quando escorar, tipos de escoramento, blindado, homem × máquina, inspeção e retirada.",["pv03","pv04"]]];
+EXEC.forEach(function(e){ e.exec=1; });
 var KEY="mgi_aulas";
 function E(v){ return String(v==null?"":v).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function ler(){ try{ return JSON.parse(localStorage.getItem(KEY)||"{}")||{}; }catch(e){ return {}; } }
@@ -10819,7 +10822,9 @@ function gravar(o){ try{ localStorage.setItem(KEY,JSON.stringify(o)); }catch(e){
 function mmss(s){ s=Math.round(s); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
 function modal(h){ var m=document.getElementById("ficha-modal"); if(m) m.remove(); m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); m.onclick=function(e){ if(e.target===m) fechar(); }; m.innerHTML='<div class="fm-box rg-box au-box">'+h+'</div>'; return m; }
 function fechar(){ var v=document.getElementById("au-video"); if(v){ try{ v.pause(); }catch(e){} } var m=document.getElementById("ficha-modal"); if(m) m.remove(); }
-function idx(c){ for(var i=0;i<AULAS.length;i++) if(AULAS[i][0]===c) return i; return -1; }
+function grupo(c){ return EXEC.some(function(e){ return e[0]===c; })?EXEC:AULAS; }
+function idx(c){ var G=grupo(c); for(var i=0;i<G.length;i++) if(G[i][0]===c) return i; return -1; }
+function src(a){ return a.exec?'aula/exec/'+a[0]:'aula/'+a[0]; }
 window.mgiAulas=function(){
   var P=ler(), feitas=AULAS.filter(function(a){ return P[a[0]]&&P[a[0]].ok; }).length, tot=AULAS.reduce(function(s,a){ return s+a[2]; },0);
   var prox=AULAS.find(function(a){ return !(P[a[0]]&&P[a[0]].ok); });
@@ -10829,17 +10834,20 @@ window.mgiAulas=function(){
    '<div class="au-bar"><i style="width:'+Math.round(feitas/AULAS.length*100)+'%"></i></div></div></div>'+
    (prox?'<button class="au-go" onclick="mgiAula(\''+prox[0]+'\')">▶ '+(feitas?'Continuar: ':'Começar: ')+E(prox[1])+'</button>':'<div class="au-ok">🏅 Você assistiu todas as aulas!</div>')+
    '<div class="au-lista">'+AULAS.map(function(a,i){ var p=P[a[0]]||{}; return '<button class="au-it'+(p.ok?' ok':'')+'" onclick="mgiAula(\''+a[0]+'\')"><span class="au-th"><img src="aula/'+a[0]+'.jpg" alt="" loading="lazy"><em>'+mmss(a[2])+'</em></span><span class="au-tx"><small>Capítulo '+(i+1)+(p.ok?' · ✓ assistido':(p.t>5?' · parou em '+mmss(p.t):''))+'</small><b>'+E(a[1])+'</b><span>'+E(a[3])+'</span></span></button>'; }).join("")+'</div>'+
+   '<h4 class="au-sec">🎬 Execução de serviços</h4><p class="au-secd">Como executar cada serviço do jeito que a FVS confere, com desenhos técnicos pelas normas. '+EXEC.filter(function(a){ return P[a[0]]&&P[a[0]].ok; }).length+' de '+EXEC.length+' assistidas.</p>'+
+   '<div class="au-lista">'+EXEC.map(function(a){ var p=P[a[0]]||{}; return '<button class="au-it'+(p.ok?' ok':'')+'" onclick="mgiAula(\''+a[0]+'\')"><span class="au-th"><img src="aula/exec/'+a[0]+'.jpg" alt="" loading="lazy"><em>'+mmss(a[2])+'</em></span><span class="au-tx"><small>Execução'+(p.ok?' · ✓ assistida':(p.t>5?' · parou em '+mmss(p.t):''))+'</small><b>'+E(a[1])+'</b><span>'+E(a[3])+'</span></span></button>'; }).join("")+'</div>'+
    '<button class="au-fechar" onclick="mgiAulaFechar()">Fechar</button>');
+  if(window.__auSec==="exec"){ setTimeout(function(){ var h=document.querySelector("#ficha-modal .au-sec"); if(h) h.scrollIntoView({block:"start"}); },60); } window.__auSec=null;
   try{ mgiLog&&mgiLog("Abriu a videoaula",""); }catch(e){}
 };
 window.mgiAulaFechar=fechar;
 window.mgiAula=function(c){
-  var i=idx(c); if(i<0) return mgiAulas(); var a=AULAS[i], P=ler(), p=P[c]||{};
+  var i=idx(c); if(i<0) return mgiAulas(); var G=grupo(c), a=G[i], P=ler(), p=P[c]||{};
   try{ window.mgiSigi&&mgiSigi.parar&&mgiSigi.parar(); }catch(e){}
-  modal('<h3>🎓 Capítulo '+(i+1)+' · '+E(a[1])+'</h3>'+
-   '<div class="au-player"><video id="au-video" src="aula/'+c+'.mp4" poster="aula/'+c+'.jpg" controls playsinline preload="metadata"></video></div>'+
+  modal('<h3>'+(a.exec?'🎬 Como executar · ':'🎓 Capítulo '+(i+1)+' · ')+E(a[1])+'</h3>'+
+   '<div class="au-player"><video id="au-video" src="'+src(a)+'.mp4" poster="'+src(a)+'.jpg" controls playsinline preload="metadata"></video></div>'+
    '<p class="au-d">'+E(a[3])+'</p>'+
-   '<div class="au-nav">'+(i>0?'<button onclick="mgiAula(\''+AULAS[i-1][0]+'\')">← Anterior</button>':'<span></span>')+'<button onclick="mgiAulas()">☰ Capítulos</button>'+(i<AULAS.length-1?'<button class="au-prox" onclick="mgiAula(\''+AULAS[i+1][0]+'\')">Próxima →</button>':'<span></span>')+'</div>'+
+   '<div class="au-nav">'+(i>0?'<button onclick="mgiAula(\''+G[i-1][0]+'\')">← Anterior</button>':'<span></span>')+'<button onclick="'+(a.exec?'window.__auSec=\'exec\';':'')+'mgiAulas()">☰ '+(a.exec?'Aulas':'Capítulos')+'</button>'+(i<G.length-1?'<button class="au-prox" onclick="mgiAula(\''+G[i+1][0]+'\')">Próxima →</button>':'<span></span>')+'</div>'+
    '<p class="au-net">Os vídeos usam internet. No Wi-Fi fica mais leve.</p>');
   var v=document.getElementById("au-video");
   v.addEventListener("loadedmetadata",function(){ if(p.t&&!p.ok&&p.t<v.duration-3){ try{ v.currentTime=p.t; }catch(e){} } });
@@ -10856,6 +10864,8 @@ setInterval(function(){ try{ botao(); }catch(e){} },3000);
 var MAPA=[[/Liberação de frente/,"c03"],[/Recebimento de material|Rastreabilidade de materiais/,"c07"],[/^\s*🎓?\s*(Novo )?DDS|Lista de presença/,"c08"],[/Medição de serviços|Novo contrato de medição|Boletim n/,"c10"],[/Controles de obra|Ensaios e controle|Cadastro técnico|Treinamentos e habilitações/,"c11"],[/Relatórios|Registros|Ferramentas|Pergunte ao Sigi/,"c12"],[/Dados da empresa|Equipe da empresa/,"c01"],[/Ações corretivas|Plano de ação/,"c05"],[/Notificações/,"c02"]];
 function marcar(){ document.querySelectorAll("#ficha-modal h3").forEach(function(h){ if(h.querySelector(".au-q")||/Videoaula|Capítulo \d/.test(h.textContent)) return; var m=MAPA.find(function(x){ return x[0].test(h.textContent); }); if(!m) return; var b=document.createElement("button"); b.type="button"; b.className="au-q"; b.textContent="▶ Aula"; b.title="Assistir à aula desta ferramenta"; b.onclick=function(e){ e.stopPropagation(); mgiAula(m[1]); }; h.appendChild(b); }); }
 new MutationObserver(function(){ try{ marcar(); }catch(e){} }).observe(document.body,{childList:true,subtree:true});
+function botaoFVS(){ var h=document.getElementById("fvs-service-header"); if(!h) return; var ac=h.querySelector(".ficha-acoes"); if(!ac||ac.querySelector(".au-fx")) return; var sv=(typeof state!=="undefined"&&state)?state.currentService:null; if(!sv) return; var e=EXEC.find(function(x){ return x[4].indexOf(sv.id)>=0; }); if(!e) return; var P=ler(); var b=document.createElement("button"); b.type="button"; b.className="au-fx"; b.innerHTML="🎬 Aula: como executar"+((P[e[0]]&&P[e[0]].ok)?" ✓":""); b.onclick=function(){ mgiAula(e[0]); }; ac.insertBefore(b,ac.firstChild); }
+new MutationObserver(function(){ try{ botaoFVS(); }catch(x){} }).observe(document.documentElement,{childList:true,subtree:true});
 var SEC={comecar:"c01",empresa:"c01",equipe:"c01",inicio:"c02",liberacao:"c03",fvs:"c04",diario:"c06",materiais:"c07",dds:"c08",auditorias:"c09",relatorios:"c12",ferramentas:"c12",mapa:"c02"};
 setTimeout(function(){ if(typeof window.mgiAjuda!=="function"||window.mgiAjuda._au) return; var o=window.mgiAjuda; var g=function(sec){ var r=o.apply(this,arguments); try{ var t=document.querySelector("#mgi-ajuda .aj-top"); if(t&&!t.querySelector(".au-aj")){ var c=SEC[sec]; var b=document.createElement("button"); b.className="au-aj"; b.textContent=c?"▶ Ver a aula":"🎓 Videoaulas"; b.onclick=function(){ var x=document.getElementById("mgi-ajuda"); if(x) x.remove(); if(c) mgiAula(c); else mgiAulas(); }; t.insertBefore(b,t.lastElementChild); } }catch(e){} return r; }; g._au=1; window.mgiAjuda=g; },1500);
 })();
@@ -10885,6 +10895,8 @@ setTimeout(function(){ if(typeof window.mgiAjuda!=="function"||window.mgiAjuda._
 .au-q{margin-left:8px;border:none;border-radius:10px;padding:3px 9px;font-size:.7rem;font-weight:800;color:#fff;background:linear-gradient(90deg,#14CE8D,#107DE0);vertical-align:middle;cursor:pointer;font-family:inherit}
 .au-aj{border:none;border-radius:10px;padding:5px 10px;font-weight:800;color:#fff;background:linear-gradient(90deg,#14CE8D,#107DE0);margin-left:auto;margin-right:8px;font-family:inherit;cursor:pointer}
 .pi-atalho2 .au-btn{grid-column:1 / -1;background:linear-gradient(90deg,#14CE8D,#107DE0)!important;color:#fff!important;border:none!important;font-weight:800}
+.au-sec{margin:16px 2px 2px;font-size:1rem}.au-secd{font-size:.76rem;color:var(--muted,#64748b);margin:0 2px 8px}
+.ficha-acoes .au-fx{background:linear-gradient(90deg,#14CE8D,#107DE0)!important;color:#fff!important;border:none!important;font-weight:800}
 .pi-atalho2 .au-btn small{opacity:.85;font-weight:600;margin-left:4px}
 </style>
 <!-- MGI-MODULOS-FIM -->
