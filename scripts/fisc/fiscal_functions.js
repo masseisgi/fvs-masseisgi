@@ -4,7 +4,7 @@
 // MGI PRO · FISCALIZAÇÃO (v108/v112): só a obra liberada, assinatura, comentários,
 // de acordo nas não conformidades, aviso no celular da equipe e histórico de acessos.
 // ═════════════════════════════════════════════════════════════════════════════
-const FISC_LISTAS = ["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais","medContratos","medLanc","medBoletins"];
+const FISC_LISTAS = ["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais","medContratos","medLanc","medBoletins","fcEnsaios","fcCadastro","fcLigacoes","fcInterf","fcResid"];
 const FISC_ACOES_LISTAS = ["diarios","fvsSalvas","liberacoes","medBoletins"];
 function fiscRegDocId(k,id){ return k+"__"+String(id).replace(/[\/#\[\]\.]/g,"_").slice(0,400); }
 function fiscMs(v){ if(!v) return null; if(typeof v === "number") return v; if(v.toMillis) return v.toMillis(); const n = Date.parse(v); return isNaN(n) ? null : n; }

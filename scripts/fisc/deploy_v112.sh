@@ -1,5 +1,5 @@
 set -e
-echo "===== MGI PRO v112 · Medição na fiscalização ====="
+echo "===== MGI PRO v113 · Medição e controles de obra na fiscalização ====="
 IDX=""; for f in ~/mgi-pagamento/index.js ~/functions/index.js ~/mgi-pro/functions/index.js ~/mgi-equipe/functions/index.js ~/*/index.js ~/*/functions/index.js; do [ -f "$f" ] && grep -q "exports.fiscalDados" "$f" && { IDX="$f"; break; }; done
 [ -z "$IDX" ] && { echo "ERRO: index.js com fiscalDados nao encontrado"; exit 1; }
 DIR=$(dirname "$IDX"); cd "$DIR"; echo "pasta: $DIR"
