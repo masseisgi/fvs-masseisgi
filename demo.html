@@ -3077,7 +3077,7 @@ async function mgiEnviarFotos(){
       await ref.putString(dado,"data_url",{contentType:"image/jpeg",customMetadata:{autor:window.MGI_USER.email||""}});
       return await ref.getDownloadURL();
     };
-    const listas=[state.fvsSalvas,state.auditoriasSalvas,state.diarios,state.liberacoes||[],state.dds||[],state.materiais||[],state.rascunhos||[]];
+    const listas=[state.fvsSalvas,state.auditoriasSalvas,state.diarios,state.liberacoes||[],state.dds||[],state.materiais||[],state.rascunhos||[],state.medLanc||[]];
     for(const l of listas){ for(const snap of (l||[])){
       if(!snap||!snap.fotos||typeof snap.fotos!=="object") continue;
       let mudou=false;
@@ -3131,7 +3131,7 @@ function mgiSalvarLocal(){
     localStorage.setItem("mgi_acoes_ctl",JSON.stringify(state.acoesCtl||{})); localStorage.setItem("mgi_criterios",JSON.stringify(state.criterios||{}));
     localStorage.setItem("mgi_fichas",JSON.stringify(state.fichasCustom||[])); localStorage.setItem("mgi_removidos",JSON.stringify(state.removidos||{}));
     localStorage.setItem("mgi_empresa_cfg",JSON.stringify(state.empresaCfg||null));
-    ["trechos","materiais","dds","locais","rascunhos","equipe","notif"].forEach(k=>localStorage.setItem("mgi_"+k,JSON.stringify(state[k]||[])));
+    ["trechos","materiais","dds","locais","rascunhos","equipe","notif","medContratos","medLanc","medBoletins","medBiblioteca"].forEach(k=>localStorage.setItem("mgi_"+k,JSON.stringify(state[k]||[])));
     localStorage.setItem("mgi_liberacoes",JSON.stringify(state.liberacoes||[])); localStorage.setItem("mgi_docs",JSON.stringify(state.docsCtl||[])); localStorage.setItem("mgi_historico",JSON.stringify((state.historico||[]).slice(0,600)));
   }catch(e){}
 }
@@ -3192,7 +3192,7 @@ async function enviarNuvem(){
 }
 // ===== v100: registros na nuvem, um documento por registro (dados/{empresa}/registros/{lista}__{id}) =====
 // Acaba com o limite de 1 MB do registro único da empresa. O documento principal guarda obras, ações, critérios, configurações.
-const MGI_REG_LISTAS=["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais"];
+const MGI_REG_LISTAS=["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais","medContratos","medLanc","medBoletins","medBiblioteca"];
 const MGI_REG_LEGADO=false; // true = também grava as listas no documento principal (compatibilidade durante a migração)
 function _regCol(){ return window.MGI_DB.collection("dados").doc(window.MGI_USER.tenantId).collection("registros"); }
 function _regDocId(k,id){ return k+"__"+String(id).replace(/[\/#\[\]\.]/g,"_").slice(0,400); }
@@ -5404,7 +5404,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=111; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=112; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -6466,7 +6466,7 @@ window.mgiBackup=function(){ const d={versao:"mgi-pro-backup-1",geradoEm:agoraIS
 window.mgiRestaurar=function(inp){ const f=inp.files&&inp.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(d.versao!=="mgi-pro-backup-1") throw 0; if(!confirm("Mesclar o backup com os dados atuais? Nada existente será apagado.")) return;
    if(typeof mgiMesclarEstado==="function") mgiMesclarEstado(d); state.liberacoes=_mesclarLista(state.liberacoes||[],d.liberacoes,{},false); state.docsCtl=_mesclarLista(state.docsCtl||[],d.docsCtl,{},false); mgiLog("Restaurou backup",d.geradoEm); persistir(); alert("Backup mesclado."); location.reload(); }catch(e){ alert("Arquivo de backup inválido."); } }; r.readAsText(f); };
 window.mgiHistorico=function(){ const L=(state.historico||[]).slice(0,200); modal(`<h3>🕓 Registro de alterações</h3><p style="margin:0;color:var(--muted);font-size:.82rem">Quem fez o quê e quando, para rastreabilidade em auditoria.</p><div class="rg-lista">${L.map(h=>`<div class="rg-it"><div class="rg-tx"><span class="rg-tp">${new Date(h.em).toLocaleString("pt-BR")}</span><b>${$e(h.acao)}</b><span>${$e(h.alvo||"")}${h.por?" · "+$e(h.por):""}</span></div></div>`).join("")||`<p class="pi-nada">Sem alterações registradas ainda.</p>`}</div><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFerramentas()">Voltar</button></div>`,"rg-box"); };
-function fotosPendentes(){ let n=0; [state.fvsSalvas,state.auditoriasSalvas,state.diarios,state.liberacoes,state.dds,state.materiais].forEach(l=>(l||[]).forEach(s=>{ const f=s.fotos, u=s.fotosUrl; if(Array.isArray(f)) f.forEach((x,i)=>{ if(typeof x==="string"&&x.startsWith("data:")&&!(u&&u[i])) n++; }); else if(f&&typeof f==="object") Object.keys(f).forEach(k=>(f[k]||[]).forEach((x,i)=>{ if(typeof x==="string"&&x.startsWith("data:")&&!(u&&u[k]&&u[k][i])) n++; })); })); return n; }
+function fotosPendentes(){ let n=0; [state.fvsSalvas,state.auditoriasSalvas,state.diarios,state.liberacoes,state.dds,state.materiais,state.medLanc].forEach(l=>(l||[]).forEach(s=>{ const f=s.fotos, u=s.fotosUrl; if(Array.isArray(f)) f.forEach((x,i)=>{ if(typeof x==="string"&&x.startsWith("data:")&&!(u&&u[i])) n++; }); else if(f&&typeof f==="object") Object.keys(f).forEach(k=>(f[k]||[]).forEach((x,i)=>{ if(typeof x==="string"&&x.startsWith("data:")&&!(u&&u[k]&&u[k][i])) n++; })); })); return n; }
 window.mgiFotosPendentes=fotosPendentes;
 window.mgiFerramentas=function(){ const fp=fotosPendentes(), on=navigator.onLine;
   const op=(ic,t,d,fn)=>`<button class="rel-op" onclick="${fn}"><span>${ic}</span><div><b>${t}</b><small>${d}</small></div></button>`;
@@ -9688,7 +9688,7 @@ window.mgiFiscalCarregar=async function(){
   try{
     var r=(await fn("fiscalDados")({})).data||{}, d=r.dados||{}, p=r.perfil||{};
     window._mgiFiscalViaFn=true; window.MGI_FISCAL=p;
-    ["obras","diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais","trechos","locais","docsCtl","fichasCustom"].forEach(function(k){ if(Array.isArray(d[k])) state[k]=d[k]; });
+    ["obras","diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais","trechos","locais","docsCtl","fichasCustom","medContratos","medLanc","medBoletins"].forEach(function(k){ if(Array.isArray(d[k])) state[k]=d[k]; });
     ["criterios","acoesCtl"].forEach(function(k){ if(d[k]) state[k]=d[k]; }); if(d.empresaCfg) state.empresaCfg=d.empresaCfg;
     if(p.obraId) state.obraAtual=p.obraId; else if(!(state.obras||[]).some(function(o){ return o.id===state.obraAtual; })) state.obraAtual=(state.obras[0]||{}).id||null;
     try{ if(typeof aplicarFichasCustom==="function") aplicarFichasCustom(); }catch(e){}
@@ -9903,6 +9903,836 @@ window.mgiAcessosFiscal=async function(){
 .fz-ok{color:var(--green);font-weight:700;font-size:.76rem}.fz-cor{color:#E0A100;font-weight:700;font-size:.76rem}.fz-venc{color:var(--red);font-weight:800;font-size:.76rem}.fz-sem{color:var(--muted);font-size:.76rem}
 .fz-rel{margin-top:14px;border:1px solid var(--border2);background:var(--bg2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}.fz-rel span{font-size:.76rem;color:var(--muted)}.fz-rel div{display:flex;gap:6px;margin-top:4px}.fz-rel button{flex:1;border:0;border-radius:999px;padding:8px;font:700 .8rem Barlow,sans-serif;color:#fff;background:linear-gradient(135deg,#14CE8D,#107DE0);cursor:pointer}
 .fz-fim{position:fixed;inset:0;z-index:10000;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}.fz-fim>div{max-width:380px;display:flex;flex-direction:column;gap:10px;align-items:center}
+</style>
+
+<script>
+// ═════════════════════════════════════════════════════════════════════════════
+// MGI PRO · v112: Medição de serviços — planilha contratual e critérios de
+// medição (com IA), biblioteca de critérios, lançamentos de campo com memória
+// de cálculo, trava da qualidade (FVS), medição por evento, subempreiteiros,
+// boletim em PDF e Excel, glosas, curva S, mapa da medição e fiscalização.
+// ═════════════════════════════════════════════════════════════════════════════
+(function(){
+var LISTAS=["medContratos","medLanc","medBoletins","medBiblioteca"];
+LISTAS.forEach(function(k){ if(!Array.isArray(state[k])){ try{ state[k]=JSON.parse(localStorage.getItem("mgi_"+k)||"[]"); }catch(e){ state[k]=[]; } if(!Array.isArray(state[k])) state[k]=[]; } });
+
+// ───────── utilidades ─────────
+function E(v){ return String(v==null?"":v).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function ro(){ return !!(window.MGI_USER&&window.MGI_USER.role==="fiscal"); }
+function agora(){ return new Date().toISOString(); }
+function hoje(){ var d=new Date(); return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
+function uid(p){ return p+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function obraId(){ return state.obraAtual||null; }
+function obraNm(id){ return ((state.obras||[]).find(function(o){ return o.id===id; })||{}).nome||""; }
+function rmv(){ return state.removidos||{}; }
+function vivos(l){ var r=rmv(); return (l||[]).filter(function(x){ return x&&x.id&&!r[x.id]; }); }
+function daObra(l){ var o=obraId(); return vivos(l).filter(function(x){ return (x.obraId||null)===o; }); }
+function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
+function num(v){ if(typeof v==="number") return isFinite(v)?v:0; var s=String(v==null?"":v).trim().replace(/[R$\s]/g,""); if(!s) return 0; if(/,\d+$/.test(s)||(/\./.test(s)&&/,/.test(s))) s=s.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,""); var n=parseFloat(s); return isFinite(n)?n:0; }
+function fq(n,d){ return (Math.round((+n||0)*1000)/1000).toLocaleString("pt-BR",{maximumFractionDigits:d==null?3:d}); }
+function fr(n){ return (+n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}); }
+function pct(a,b){ return b>0?Math.round(a/b*1000)/10:0; }
+function dBR(s){ return s?String(s).slice(0,10).split("-").reverse().join("/"):""; }
+function dhBR(s){ var t=Date.parse(s||""); return isNaN(t)?"":new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}); }
+function mesNome(m){ var p=String(m).split("-"); return ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][(+p[1]||1)-1]+"/"+String(p[0]).slice(2); }
+function quem(){ var u=window.MGI_USER||{}; return u.nome||u.email||"Equipe"; }
+function salvar(){ try{ if(typeof mgiSalvarLocal==="function") mgiSalvarLocal(); }catch(e){} if(!ro()) try{ if(typeof syncNuvem==="function") syncNuvem(); }catch(e){} }
+function log(a,b){ try{ mgiLog(a,b); }catch(e){} }
+function lapide(id){ try{ if(typeof mgiLapide==="function") mgiLapide(id); }catch(e){} }
+function modal(h,cls){ var m=document.getElementById("ficha-modal"); if(!m){ m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); } m.onclick=function(e){ if(e.target===m) m.remove(); }; m.innerHTML='<div class="fm-box rg-box md-box '+(cls||"")+'">'+h+'</div>'; var b=m.querySelector(".fm-box"); if(b) b.scrollTop=0; return m; }
+function fechar(){ var m=document.getElementById("ficha-modal"); if(m) m.remove(); }
+function aguarde(t){ modal('<h3>⏳ '+E(t)+'</h3><div class="loading-bars">'+[0,1,2,3,4,5,6].map(function(i){ return '<div class="lbar" style="animation-delay:'+(i*.1)+'s"></div>'; }).join("")+'</div>'); }
+function toast(t){ var b=document.createElement("div"); b.className="fz-toast"; b.innerHTML=t; document.body.appendChild(b); setTimeout(function(){ b.classList.add("on"); },30); setTimeout(function(){ b.classList.remove("on"); setTimeout(function(){ b.remove(); },400); },5000); }
+function lerJSON(r){ var t=((r&&r.content)||[]).map(function(c){ return c.text||""; }).join("").replace(/```json|```/g,"").trim(); return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1)); }
+function script(src){ return new Promise(function(res,rej){ if(document.querySelector('script[src="'+src+'"]')){ var t=0,iv=setInterval(function(){ if(++t>80){ clearInterval(iv); res(); } if((/xlsx/.test(src)&&window.XLSX)||(/pdf\.min/.test(src)&&window.pdfjsLib)){ clearInterval(iv); res(); } },100); return; } var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=function(){ rej(new Error("Sem internet para carregar o leitor de arquivos.")); }; document.head.appendChild(s); }); }
+function carregarXLSX(){ return window.XLSX?Promise.resolve():script("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"); }
+function carregarPDFjs(){ if(window.pdfjsLib) return Promise.resolve(); return script("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js").then(function(){ window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }); }
+function carregarLeaflet(){ return new Promise(function(res,rej){ if(window.L) return res(); var c=document.createElement("link"); c.rel="stylesheet"; c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c); var s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
+function escolherArquivo(accept){ return new Promise(function(res){ var i=document.createElement("input"); i.type="file"; i.accept=accept; i.style.display="none"; document.body.appendChild(i); i.onchange=function(){ var f=i.files&&i.files[0]; i.remove(); res(f||null); }; i.click(); }); }
+function lerArquivo(f,comoTexto){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(r.result); }; r.onerror=rej; if(comoTexto) r.readAsText(f); else r.readAsArrayBuffer(f); }); }
+async function textoPDF(buf,maxPag){ await carregarPDFjs(); var pdf=await window.pdfjsLib.getDocument({data:buf}).promise; var n=Math.min(pdf.numPages,maxPag||400), out=[];
+  for(var p=1;p<=n;p++){ var pg=await pdf.getPage(p), tc=await pg.getTextContent(), linhas={}, ys=[];
+    tc.items.forEach(function(it){ var y=Math.round(it.transform[5]); var k=Object.keys(linhas).find(function(yy){ return Math.abs(+yy-y)<=2; }); if(k==null){ k=String(y); linhas[k]=[]; ys.push(y); } linhas[k].push({x:it.transform[4],s:it.str}); });
+    var txt=Object.keys(linhas).sort(function(a,b){ return +b-+a; }).map(function(k){ return linhas[k].sort(function(a,b){ return a.x-b.x; }).map(function(o){ return o.s; }).join(" ").replace(/\s+/g," ").trim(); }).filter(Boolean).join("\n");
+    out.push({p:p,t:txt}); }
+  return {paginas:pdf.numPages,lidas:n,texto:out}; }
+function ia(prompt,max){ if(typeof callAnthropicAPI!=="function") return Promise.reject(new Error("IA indisponível.")); return callAnthropicAPI([{role:"user",content:prompt}],max||2500); }
+
+// ───────── dados ─────────
+function contratos(){ return daObra(state.medContratos).sort(function(a,b){ return (a.tipo==="sub")-(b.tipo==="sub")||String(a.criadoEm||"").localeCompare(String(b.criadoEm||"")); }); }
+var CUR=null; // contrato aberto
+function contrato(){ var L=contratos(); var c=L.find(function(x){ return x.id===CUR; }); if(!c){ c=L[0]||null; CUR=c?c.id:null; } return c; }
+function acharC(id){ return vivos(state.medContratos).find(function(x){ return x.id===id; }); }
+function item(c,id){ return ((c&&c.itens)||[]).find(function(i){ return i.id===id; }); }
+function lancs(c){ return vivos(state.medLanc).filter(function(l){ return c&&l.contratoId===c.id; }); }
+function boletins(c){ return vivos(state.medBoletins).filter(function(b){ return c&&b.contratoId===c.id; }).sort(function(a,b){ return (a.numero||0)-(b.numero||0); }); }
+function gravar(lista,obj){ obj.atualizadoEm=agora(); var L=state[lista]=state[lista]||[]; var i=L.findIndex(function(x){ return x&&x.id===obj.id; }); if(i>=0) L[i]=obj; else L.push(obj); }
+function regras(c){ return Object.assign({trava:true,bloquearAcima:true,exigeFoto:false,alertaPct:90},(c&&c.regras)||{}); }
+function nomeContrato(c){ return c?(c.tipo==="sub"?"Sub · "+(c.subNome||c.nome||"Subempreiteiro"):(c.nome||"Contrato")):""; }
+function valorContr(c){ return (c.itens||[]).reduce(function(a,i){ return a+num(i.qtd)*num(i.pu); },0); }
+function servNome(id){ var s=(typeof SERVICOS!=="undefined")&&SERVICOS.find(function(x){ return x.id===id; }); return s?s.nome:id; }
+function trechosObra(){ return daObra(state.trechos); }
+function trechoNome(id){ var t=vivos(state.trechos).find(function(x){ return x.id===id; }); return t?(t.nome||((t.pvIni||"")+" a "+(t.pvFim||""))):""; }
+
+// glosa efetiva de uma linha do boletim (empresa + fiscalização)
+function glosaLinha(b,ln){ var g=num((ln.glosaEmp||{}).qtd); var f=(b.fiscalItens||{})[ln.itemId]; if(f&&f.decisao==="glosar") g+=num(f.qtd); return Math.min(g,num(ln.qtdPeriodo)); }
+function medidoLinha(b,ln){ return Math.max(0,num(ln.qtdPeriodo)-glosaLinha(b,ln)); }
+// quantidade medida (boletins enviados ou aprovados) por item
+function medidoPorItem(c,ateBol){ var m={}; boletins(c).forEach(function(b){ if(b.status==="rascunho") return; if(ateBol&&b.numero>=ateBol.numero) return; (b.linhas||[]).forEach(function(ln){ m[ln.itemId]=(m[ln.itemId]||0)+medidoLinha(b,ln); }); }); return m; }
+function lancadoPorItem(c){ var m={}; lancs(c).forEach(function(l){ m[l.itemId]=(m[l.itemId]||0)+num(l.qtd); }); return m; }
+
+// ───────── trava da qualidade ─────────
+function acoesAbertas(){ var A=(window._mgiCalc&&window._mgiCalc.ALL)||[]; var s={}; A.forEach(function(a){ if(a&&a.status!=="fechada"&&a.snapId) s[a.snapId]=1; }); return s; }
+function fvsDoLanc(l,it){ var svc=(it&&it.servicos)||[]; if(!svc.length) return null;
+  var t=l.trechoId&&vivos(state.trechos).find(function(x){ return x.id===l.trechoId; });
+  var bateT=function(f){ if(t){ if(f.trechoId===t.id) return true; try{ var info=window.mgiTrechoInfo&&mgiTrechoInfo(t); if(info&&info.fvs.some(function(x){ return x.id===f.id; })) return true; }catch(e){} return false; }
+    if(l.frente){ var a=norm(l.frente), b=norm(((f.info||{}).trecho||"")+" "+((f.info||{}).local||"")); return a.length>=3&&b.indexOf(a)>=0; } return false; };
+  return vivos(state.fvsSalvas).filter(function(f){ return (f.obraId||null)===(l.obraId||null)&&svc.indexOf(f.serviceId)>=0&&bateT(f); }); }
+function situacao(l,c){ c=c||acharC(l.contratoId); var it=item(c,l.itemId), R=regras(c);
+  if(!it) return {st:"livre",txt:"Item removido do contrato"};
+  if(!(it.servicos||[]).length) return {st:"livre",txt:"Item sem FVS vinculada"};
+  var F=fvsDoLanc(l,it)||[]; if(!F.length) return {st:R.trava?"semfvs":"livre",txt:"Sem FVS de "+(it.servicos||[]).map(servNome).join(" ou ")+(l.trechoId||l.frente?" neste local":"")};
+  var ab=acoesAbertas();
+  var ncAb=F.filter(function(f){ return ab[f.id]; });
+  if(ncAb.length) return {st:R.trava?"retido":"livre",txt:"Retido até correção da NC ("+ncAb.length+" FVS)",fvs:F};
+  return {st:"apto",txt:"FVS conforme ("+F.length+")",fvs:F}; }
+var ST={apto:["Apto a medir","#0A9E6C"],livre:["Apto (sem trava)","#107DE0"],semfvs:["Falta FVS","#D97706"],retido:["Retido · NC aberta","#DC2626"],medido:["Medido","#7c3aed"],boletim:["Em boletim","#475569"]};
+function stLanc(l,c){ if(l.boletimId){ var b=vivos(state.medBoletins).find(function(x){ return x.id===l.boletimId; }); if(b) return b.status==="rascunho"?{st:"boletim",txt:"No boletim nº "+b.numero+" (rascunho)"}:{st:"medido",txt:"Medido no boletim nº "+b.numero}; } return situacao(l,c); }
+
+// ───────── tela principal ─────────
+window.mgiMedicao=function(cid){ if(cid) CUR=cid; var L=contratos(), c=contrato();
+  if(!L.length){ return modal('<h3>📏 Medição de serviços</h3><p class="md-sub">'+E(obraNm(obraId())||"Obra atual")+'</p>'+
+    '<div class="md-vazio"><b>Nenhum contrato de medição nesta obra.</b><span>Suba a planilha contratual (Excel ou PDF) e o documento de critérios de medição do contrato. A IA liga cada item ao seu critério e às FVS que comprovam a execução.</span></div>'+
+    (ro()?'':'<div class="md-grid"><button onclick="mgiMedNovo()">➕ Novo contrato</button><button onclick="mgiMedCopiarObra()">📋 Copiar de outra obra</button></div>')+
+    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFechar()">Fechar</button></div>'); }
+  var R=regras(c), V=valorContr(c), med=medidoPorItem(c), lan=lancadoPorItem(c), vMed=0, vApto=0, vRet=0, alertas=[];
+  (c.itens||[]).forEach(function(i){ vMed+=num(med[i.id])*num(i.pu); var tot=num(lan[i.id]); if(num(i.qtd)>0){ var p=tot/num(i.qtd)*100; if(p>100) alertas.push('⛔ <b>'+E(i.codigo||"")+'</b> '+E(String(i.desc).slice(0,60))+': lançado '+fq(p,1)+'% do contratado'); else if(p>=R.alertaPct) alertas.push('⚠️ <b>'+E(i.codigo||"")+'</b> '+E(String(i.desc).slice(0,60))+': '+fq(p,1)+'% do contratado'); } });
+  var sts={}; lancs(c).forEach(function(l){ var s=stLanc(l,c), it=item(c,l.itemId), v=num(l.qtd)*num(it&&it.pu); sts[s.st]=(sts[s.st]||0)+1; if(s.st==="apto"||s.st==="livre") vApto+=v; if(s.st==="retido"||s.st==="semfvs") vRet+=v; });
+  var bAb=boletins(c).filter(function(b){ return b.status==="enviado"; }).length;
+  modal('<h3>📏 Medição de serviços</h3><p class="md-sub">'+E(obraNm(obraId())||"Obra atual")+'</p>'+
+   (L.length>1?'<div class="md-chips">'+L.map(function(x){ return '<button class="'+(x.id===c.id?"on":"")+'" onclick="mgiMedicao(\''+x.id+'\')">'+E(nomeContrato(x))+'</button>'; }).join("")+'</div>':'')+
+   '<div class="md-cab"><b>'+E(nomeContrato(c))+'</b><span>'+E([c.contratante,c.numero?"Contrato "+c.numero:"",(c.itens||[]).length+" itens",c.critAprovado?"critérios aprovados":"critérios a revisar"].filter(Boolean).join(" · "))+'</span></div>'+
+   '<div class="md-kpi"><div><b>'+fr(V)+'</b><span>contratado</span></div><div><b>'+fr(vMed)+'</b><span>medido · '+fq(pct(vMed,V),1)+'%</span></div><div class="ok"><b>'+fr(vApto)+'</b><span>apto a medir</span></div><div class="ret"><b>'+fr(vRet)+'</b><span>retido / falta FVS</span></div></div>'+
+   '<div class="md-bar"><i style="width:'+Math.min(100,pct(vMed,V))+'%"></i><i class="ap" style="width:'+Math.min(100-Math.min(100,pct(vMed,V)),pct(vApto,V))+'%"></i></div>'+
+   (alertas.length?'<div class="md-alerta">'+alertas.slice(0,6).join("<br>")+(alertas.length>6?'<br>+'+(alertas.length-6)+' itens':'')+'</div>':'')+
+   (!c.critAprovado&&!ro()?'<div class="md-aviso">Revise e aprove os critérios de medição dos itens para liberar o boletim. <a href="#" onclick="mgiMedItens();return false">Revisar agora</a></div>':'')+
+   '<div class="md-grid">'+
+    (ro()?'':'<button class="md-pri" onclick="mgiMedLancar()">➕ Lançar medição<small>quantidade, memória de cálculo e foto</small></button>')+
+    '<button onclick="mgiMedItens()">📋 Itens e critérios<small>'+(c.itens||[]).length+' itens</small></button>'+
+    '<button onclick="mgiMedLancs()">🧾 Lançamentos<small>'+lancs(c).length+' · '+(sts.retido||0)+' retidos</small></button>'+
+    '<button onclick="mgiMedBoletins()">📑 Boletins<small>'+boletins(c).length+(bAb?' · '+bAb+' com a fiscalização':'')+'</small></button>'+
+    '<button onclick="mgiMedCurva()">📈 Curva S<small>previsto × realizado</small></button>'+
+    '<button onclick="mgiMedMapa()">🗺️ Mapa da medição<small>trechos por situação</small></button>'+
+    '<button onclick="mgiMedRelMes()">📄 Relatório do mês<small>físico e financeiro</small></button>'+
+    (ro()?'':'<button onclick="mgiMedConfig()">⚙️ Contrato e regras<small>planilha, critérios, previsto</small></button>')+
+   '</div>'+
+   (ro()?'':'<div class="md-grid md-g2"><button onclick="mgiMedNovo()">➕ Outro contrato ou subempreiteiro</button><button onclick="mgiMedBiblioteca()">📚 Biblioteca de critérios</button></div>')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFechar()">Fechar</button></div>');
+};
+
+// ───────── novo contrato ─────────
+var NV=null;
+window.mgiMedNovo=function(){ if(ro()) return; var cli=contratos().filter(function(x){ return x.tipo!=="sub"; });
+  NV={id:uid("mc"),obraId:obraId(),tipo:"cliente",nome:"",contratante:"",numero:"",subNome:"",dataIni:hoje(),dataFim:"",itens:[],regras:{trava:true,bloquearAcima:true,exigeFoto:false,alertaPct:90},previsto:{},criadoEm:agora(),criadoPor:quem()};
+  modal('<h3>➕ Novo contrato de medição</h3>'+
+   '<label>Tipo<select id="mn-tipo" onchange="document.getElementById(\'mn-sub\').style.display=this.value===\'sub\'?\'\':\'none\'"><option value="cliente">Contrato com o cliente (contratante)</option><option value="sub">Subempreiteiro (medição a pagar)</option></select></label>'+
+   '<div id="mn-sub" style="display:none"><label>Subempreiteiro<input id="mn-subn" placeholder="Nome da empresa"></label>'+(cli.length?'<label class="md-ck"><input type="checkbox" id="mn-cop" checked> Copiar os itens do contrato "'+E(nomeContrato(cli[0]))+'" (preços zerados para você ajustar)</label>':'')+'</div>'+
+   '<label>Nome do contrato<input id="mn-nome" placeholder="Ex.: Rede coletora · Lote 2"></label>'+
+   '<div class="fm-g2"><label>Contratante<input id="mn-cont" placeholder="Ex.: SABESP"></label><label>Nº do contrato<input id="mn-num"></label></div>'+
+   '<div class="fm-g2"><label>Início<input type="date" id="mn-ini" value="'+hoje()+'"></label><label>Término previsto<input type="date" id="mn-fim"></label></div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-save" onclick="mgiMedNovoOk()">Criar e importar a planilha</button></div>');
+};
+window.mgiMedNovoOk=function(){ var g=function(i){ return (document.getElementById(i)||{}).value||""; };
+  NV.tipo=g("mn-tipo")==="sub"?"sub":"cliente"; NV.nome=g("mn-nome").trim(); NV.contratante=g("mn-cont").trim(); NV.numero=g("mn-num").trim(); NV.dataIni=g("mn-ini"); NV.dataFim=g("mn-fim"); NV.subNome=g("mn-subn").trim();
+  if(NV.tipo==="sub"&&!NV.subNome){ alert("Informe o subempreiteiro."); return; } if(!NV.nome) NV.nome=NV.tipo==="sub"?("Subempreiteiro "+NV.subNome):"Contrato principal";
+  var cop=document.getElementById("mn-cop"); if(NV.tipo==="sub"&&cop&&cop.checked){ var base=contratos().find(function(x){ return x.tipo!=="sub"; }); if(base) NV.itens=(base.itens||[]).map(function(i){ return Object.assign({},JSON.parse(JSON.stringify(i)),{id:uid("mi"),pu:0,base:i.id}); }); NV.critAprovado=base&&base.critAprovado?{por:quem(),em:agora(),obs:"Copiado do contrato principal"}:null; }
+  gravar("medContratos",NV); CUR=NV.id; log("Criou contrato de medição",NV.nome); salvar();
+  if(NV.itens.length) return mgiMedicao(NV.id); mgiMedImportar(); };
+
+// copiar de outra obra
+window.mgiMedCopiarObra=function(){ if(ro()) return; var o=obraId(); var L=vivos(state.medContratos).filter(function(x){ return (x.obraId||null)!==o; });
+  modal('<h3>📋 Copiar contrato de outra obra</h3><p class="md-sub">Itens, critérios, vínculo com as FVS e regras vêm juntos. Lançamentos e boletins não são copiados.</p>'+
+   (L.length?'<div class="rg-lista">'+L.map(function(x){ return '<div class="rg-it" onclick="mgiMedCopiarOk(\''+x.id+'\')"><div class="rg-tx"><span class="rg-tp">'+E(obraNm(x.obraId)||"Outra obra")+'</span><b>'+E(nomeContrato(x))+'</b><span>'+(x.itens||[]).length+' itens'+(x.contratante?' · '+E(x.contratante):'')+'</span></div></div>'; }).join("")+'</div>':'<p class="pi-nada">Nenhum contrato de medição em outras obras.</p>')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button></div>'); };
+window.mgiMedCopiarOk=function(id){ var b=acharC(id); if(!b) return; var n=JSON.parse(JSON.stringify(b)); n.id=uid("mc"); n.obraId=obraId(); n.previsto={}; n.criadoEm=agora(); n.criadoPor=quem(); n.copiadoDe={obra:obraNm(b.obraId),contrato:b.nome}; n.itens=(n.itens||[]).map(function(i){ i.id=uid("mi"); return i; }); gravar("medContratos",n); CUR=n.id; log("Copiou contrato de medição",n.nome+" de "+obraNm(b.obraId)); salvar(); toast("✅ Contrato copiado. Confira as quantidades desta obra."); mgiMedItens(); };
+
+// ───────── importação da planilha ─────────
+var IMP=null;
+window.mgiMedImportar=function(){ var c=contrato(); if(!c||ro()) return;
+  modal('<h3>📥 Planilha contratual</h3><p class="md-sub">'+E(nomeContrato(c))+'</p>'+
+   '<div class="md-grid md-g2"><button class="md-pri" onclick="mgiMedImpArq()">📊 Excel ou CSV<small>leitura direta das colunas</small></button><button onclick="mgiMedImpPDF()">📄 PDF<small>a IA lê a planilha</small></button></div>'+
+   '<div class="md-grid md-g2"><button onclick="mgiMedItemForm()">✍️ Digitar itens</button>'+(vivos(state.medBiblioteca).length?'<button onclick="mgiMedBiblioteca()">📚 Da biblioteca</button>':'')+'</div>'+
+   '<p class="md-dica">A planilha precisa ter código do item, descrição, unidade e quantidade. O preço unitário é opcional (sem preço, o boletim sai só em quantidades).</p>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button></div>'); };
+var KW={codigo:["item","codigo","cod","ref","referencia","n"],desc:["descricao","discriminacao","servico","especificacao","descricao dos servicos","descricao do servico"],un:["un","und","unid","unidade"],qtd:["quant","quantidade","qtd","qtde","quantidades"],pu:["preco unitario","p unit","pu","unitario","preco unit","valor unitario","custo unitario","r unit"]};
+function colTipo(h){ var n=norm(h); if(!n) return null; if(/unit/.test(n)||/^pu$|^p u$/.test(n)) return "pu"; if(/^(quant|qtd|qtde)/.test(n)) return "qtd"; if(/^(un|und|unid|unidade)$/.test(n)) return "un"; if(/(descri|discrimina|especifica|servico)/.test(n)) return "desc"; if(/^(item|codigo|cod|ref|referencia|n|no|numero|n item|codigo sabesp)$/.test(n)||/^cod/.test(n)) return "codigo"; if(/total/.test(n)) return "total"; return null; }
+function detectar(rows){ var melhor=null; for(var r=0;r<Math.min(rows.length,40);r++){ var m={}, hits=0; (rows[r]||[]).forEach(function(v,ci){ var t=colTipo(v); if(t&&m[t]==null){ m[t]=ci; hits++; } }); if(m.desc!=null&&(m.qtd!=null||m.un!=null)&&hits>=3&&(!melhor||hits>melhor.hits)) melhor={linha:r,map:m,hits:hits}; } return melhor; }
+function itensDeLinhas(rows,det){ var m=det.map, out=[], grupo="";
+  for(var r=det.linha+1;r<rows.length;r++){ var row=rows[r]||[]; var g=function(k){ return m[k]==null?"":row[m[k]]; };
+    var desc=String(g("desc")||"").trim(), cod=String(g("codigo")||"").trim(), un=String(g("un")||"").trim(), q=num(g("qtd")), pu=num(g("pu"));
+    if(!desc&&!cod) continue; if(/^total|^subtotal|^valor total|^bdi/i.test(norm(desc))) continue;
+    if(!un&&!q){ grupo=[cod,desc].filter(Boolean).join(" ").slice(0,120); continue; }
+    out.push({id:uid("mi"),codigo:cod,desc:desc,un:un||"un",qtd:q,pu:pu,grupo:grupo,criterio:"",servicos:[],tipo:"qtd",eventos:[]}); }
+  return out; }
+window.mgiMedImpArq=async function(){ var f=await escolherArquivo(".xlsx,.xls,.xlsm,.csv,.ods"); if(!f) return; aguarde("Lendo a planilha...");
+  try{ await carregarXLSX(); var buf=await lerArquivo(f); var wb=XLSX.read(buf,{type:"array"}); var res=[];
+    wb.SheetNames.forEach(function(sn){ var rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""}); var d=detectar(rows); if(d) res.push({aba:sn,det:d,rows:rows,itens:itensDeLinhas(rows,d)}); });
+    res.sort(function(a,b){ return b.itens.length-a.itens.length; });
+    if(!res.length||!res[0].itens.length){ alert("Não encontrei as colunas de descrição, unidade e quantidade. Confira o cabeçalho da planilha ou use a opção PDF (a IA lê)."); return mgiMedImportar(); }
+    IMP={arquivo:f.name,abas:res,sel:0}; impPrevia(); }
+  catch(e){ alert("Não foi possível ler o arquivo: "+(e.message||e)); mgiMedImportar(); } };
+function impPrevia(){ var a=IMP.abas[IMP.sel], L=a.itens, tot=L.reduce(function(s,i){ return s+i.qtd*i.pu; },0);
+  modal('<h3>📥 Conferir a planilha</h3><p class="md-sub">'+E(IMP.arquivo)+(IMP.abas.length>1?' · aba <select onchange="mgiMedImpAba(this.value)">'+IMP.abas.map(function(x,i){ return '<option value="'+i+'"'+(i===IMP.sel?' selected':'')+'>'+E(x.aba)+' ('+x.itens.length+')</option>'; }).join("")+'</select>':' · aba '+E(a.aba))+'</p>'+
+   '<div class="md-kpi"><div><b>'+L.length+'</b><span>itens</span></div><div><b>'+fr(tot)+'</b><span>valor total</span></div></div>'+
+   '<div class="md-tab"><table><tr><th>Item</th><th>Descrição</th><th>Un</th><th>Qtd</th><th>P. unit.</th></tr>'+L.slice(0,60).map(function(i){ return '<tr><td>'+E(i.codigo)+'</td><td>'+E(i.desc)+(i.grupo?'<i>'+E(i.grupo)+'</i>':'')+'</td><td>'+E(i.un)+'</td><td class="n">'+fq(i.qtd)+'</td><td class="n">'+(i.pu?fr(i.pu):"-")+'</td></tr>'; }).join("")+'</table>'+(L.length>60?'<p class="md-dica">+ '+(L.length-60)+' itens</p>':'')+'</div>'+
+   '<p class="md-dica">Os itens entram no contrato atual. Itens já existentes com o mesmo código são atualizados (critérios e vínculos são mantidos).</p>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedImportar()">Voltar</button><button class="ac5-save" onclick="mgiMedImpOk()">Importar '+L.length+' itens</button></div>'); }
+window.mgiMedImpAba=function(i){ IMP.sel=+i; impPrevia(); };
+window.mgiMedImpOk=function(){ var c=contrato(); var L=IMP.abas[IMP.sel].itens; c.itens=c.itens||[]; var nov=0, at=0;
+  L.forEach(function(i){ var ex=i.codigo&&c.itens.find(function(x){ return x.codigo&&norm(x.codigo)===norm(i.codigo)&&norm(x.desc).slice(0,25)===norm(i.desc).slice(0,25); }); if(ex){ ex.desc=i.desc; ex.un=i.un; ex.qtd=i.qtd; if(i.pu) ex.pu=i.pu; ex.grupo=i.grupo; at++; } else { c.itens.push(i); nov++; } });
+  c.planilha={arquivo:IMP.arquivo,em:agora(),por:quem()}; c.critAprovado=null; sugerirServicosLocal(c); gravar("medContratos",c); log("Importou planilha contratual",c.nome+" · "+nov+" itens novos"); salvar(); IMP=null;
+  toast("✅ "+nov+" itens importados"+(at?" e "+at+" atualizados":"")+"."); mgiMedCriterios(); };
+window.mgiMedImpPDF=async function(){ var f=await escolherArquivo(".pdf"); if(!f) return; aguarde("Lendo o PDF...");
+  try{ var buf=await lerArquivo(f); var T=await textoPDF(buf,60); var blocos=[], cur="";
+    T.texto.forEach(function(pg){ pg.t.split("\n").forEach(function(l){ if((cur+l).length>5500){ blocos.push(cur); cur=""; } cur+=l+"\n"; }); }); if(cur.trim()) blocos.push(cur);
+    if(!blocos.join("").trim()){ alert("Este PDF não tem texto (é imagem escaneada). Envie a planilha em Excel ou um PDF gerado pelo sistema."); return mgiMedImportar(); }
+    var itens=[];
+    for(var k=0;k<blocos.length;k++){ aguarde("A IA está lendo a planilha ("+(k+1)+" de "+blocos.length+")...");
+      var r=await ia("MED_PLANILHA. Abaixo está o texto extraído de uma planilha orçamentária/contratual de obra (Brasil), parte "+(k+1)+" de "+blocos.length+". Extraia SOMENTE os itens de serviço com quantidade (ignore totais, BDI, cabeçalhos e rodapés). Linhas de título de grupo vão no campo grupo dos itens seguintes. Copie código e descrição exatamente como estão. Números no formato do texto. Não invente itens nem valores; se não houver preço unitário, deixe vazio.\nTEXTO:\n\"\"\"\n"+blocos[k]+"\n\"\"\"\nResponda SOMENTE com JSON: {\"itens\":[{\"codigo\":\"\",\"desc\":\"\",\"un\":\"\",\"qtd\":\"\",\"pu\":\"\",\"grupo\":\"\"}]}",4000);
+      try{ (lerJSON(r).itens||[]).forEach(function(i){ if(i&&i.desc) itens.push({id:uid("mi"),codigo:String(i.codigo||"").trim(),desc:String(i.desc).trim(),un:String(i.un||"un").trim(),qtd:num(i.qtd),pu:num(i.pu),grupo:String(i.grupo||"").trim(),criterio:"",servicos:[],tipo:"qtd",eventos:[]}); }); }catch(e){} }
+    if(!itens.length){ alert("A IA não encontrou itens nesse PDF."); return mgiMedImportar(); }
+    IMP={arquivo:f.name,abas:[{aba:"PDF ("+T.lidas+" pág.)",itens:itens}],sel:0}; impPrevia(); }
+  catch(e){ alert("Não foi possível ler o PDF: "+(e.message||e)); mgiMedImportar(); } };
+
+// sugestão local de FVS pelo nome do serviço
+var STOP={de:1,da:1,do:1,das:1,dos:1,em:1,com:1,para:1,por:1,ate:1,ou:1,a:1,o:1,e:1,na:1,no:1,nas:1,nos:1,tipo:1,inclusive:1,conforme:1,mm:1,cm:1,m:1,dn:1,un:1,servico:1,servicos:1,execucao:1,fornecimento:1,material:1,materiais:1,mao:1,obra:1};
+function toks(s){ return norm(s).split(" ").filter(function(w){ return w.length>=3&&!STOP[w]&&!/^\d+$/.test(w); }).map(function(w){ return w.replace(/(oes|aes|res|s)$/,""); }); }
+function candServicos(desc,n){ if(typeof SERVICOS==="undefined") return []; var t=toks(desc); if(!t.length) return []; var o=obraNm(obraId()), ob=(state.obras||[]).find(function(x){ return x.id===obraId(); })||{}; var cat=ob.tipoObra==="edificacao"?"civil":"";
+  return SERVICOS.map(function(s){ var st=toks(s.nome+" "+(s.grupo||"")); var h=0; t.forEach(function(w){ if(st.indexOf(w)>=0) h++; }); return {id:s.id,nome:s.nome,sc:h/Math.sqrt(st.length+1)+(cat&&s.cat&&s.cat.indexOf("civil")>=0?.05:0)}; }).filter(function(x){ return x.sc>0; }).sort(function(a,b){ return b.sc-a.sc; }).slice(0,n||6); }
+function sugerirServicosLocal(c){ (c.itens||[]).forEach(function(i){ if(!(i.servicos||[]).length){ var k=candServicos(i.desc,1)[0]; if(k&&k.sc>=0.55) { i.servicos=[k.id]; i.servAuto=true; } } }); }
+
+// ───────── critérios de medição ─────────
+window.mgiMedCriterios=function(){ var c=contrato(); if(!c) return; var semC=(c.itens||[]).filter(function(i){ return !i.criterio; }).length;
+  modal('<h3>📐 Critérios de medição</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+(c.itens||[]).length+' itens · '+semC+' sem critério</p>'+
+   (c.critDoc?'<div class="md-cab"><b>📄 '+E(c.critDoc.nome)+'</b><span>'+(c.critDoc.paginas||"?")+' páginas · lido em '+dhBR(c.critDoc.em)+'</span></div>':'')+
+   '<div class="md-grid md-g2"><button class="md-pri" onclick="mgiMedCritPDF()">📄 Subir documento de critérios<small>PDF do caderno ou anexo do contrato</small></button><button onclick="mgiMedCritTexto()">📝 Colar o texto<small>Word, e-mail ou edital</small></button></div>'+
+   '<div class="md-grid md-g2">'+(vivos(state.medBiblioteca).length?'<button onclick="mgiMedBiblioteca(\'aplicar\')">📚 Usar a biblioteca<small>'+vivos(state.medBiblioteca).length+' modelo(s)</small></button>':'')+'<button onclick="mgiMedItens()">✍️ Revisar item a item</button></div>'+
+   '<p class="md-dica">A IA lê o documento e escreve, para cada item, como ele é medido, usando só o que está no texto. O que o documento não trata fica em branco para você completar. Depois, alguém da empresa revisa e aprova.</p>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button></div>'); };
+var CRIT_TXT=null;
+window.mgiMedCritPDF=async function(){ var f=await escolherArquivo(".pdf,.txt"); if(!f) return; aguarde("Lendo o documento de critérios...");
+  try{ var pags=[], np=0; if(/\.txt$/i.test(f.name)){ var t=await lerArquivo(f,true); pags=[{p:1,t:t}]; np=1; } else { var T=await textoPDF(await lerArquivo(f),500); pags=T.texto; np=T.paginas; }
+    if(!pags.map(function(x){ return x.t; }).join("").trim()){ alert("Este PDF não tem texto (é imagem escaneada). Cole o texto do critério ou envie o PDF original."); return mgiMedCriterios(); }
+    CRIT_TXT={nome:f.name,paginas:np,pags:pags}; critMapear(); }
+  catch(e){ alert("Não foi possível ler o documento: "+(e.message||e)); mgiMedCriterios(); } };
+window.mgiMedCritTexto=function(){ modal('<h3>📝 Texto dos critérios</h3><textarea id="mc-txt" rows="14" placeholder="Cole aqui o texto dos critérios de medição do contrato"></textarea><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedCriterios()">Voltar</button><button class="ac5-save" onclick="mgiMedCritTextoOk()">Ler com a IA</button></div>'); };
+window.mgiMedCritTextoOk=function(){ var t=(document.getElementById("mc-txt")||{}).value||""; if(t.trim().length<40){ alert("Cole o texto dos critérios."); return; } CRIT_TXT={nome:"Texto colado",paginas:1,pags:[{p:1,t:t}]}; critMapear(); };
+function blocosCrit(pags){ var B=[]; pags.forEach(function(pg){ var cur=""; pg.t.split("\n").forEach(function(l){ var novo=/^\s*(\d{1,3}(\.\d{1,3}){1,4}|[A-Z]\d{2,}|\d{2,}\.\d+)\s/.test(l)||/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9 ,\-–\/]{12,}$/.test(l.trim()); if((novo&&cur.length>200)||cur.length>900){ B.push({p:pg.p,t:cur.trim()}); cur=""; } cur+=l+"\n"; }); if(cur.trim()) B.push({p:pg.p,t:cur.trim()}); }); B.forEach(function(b){ b.k=toks(b.t); b.n=norm(b.t); }); return B; }
+function melhoresBlocos(B,i,n){ var t=toks(i.desc), cod=norm(i.codigo); return B.map(function(b,ix){ var h=0; t.forEach(function(w){ if(b.k.indexOf(w)>=0) h++; }); var s=t.length?h/t.length:0; if(cod&&cod.length>=3&&(" "+b.n+" ").indexOf(" "+cod+" ")>=0) s+=1.2; if(/medi(c|ç)/.test(b.n)||/sera medid|serao medid|pago por|remunerad|unidade de medi/.test(b.n)) s+=.15; return {ix:ix,s:s}; }).filter(function(x){ return x.s>.25; }).sort(function(a,b){ return b.s-a.s; }).slice(0,n||3).map(function(x){ return B[x.ix]; }); }
+async function critMapear(){ var c=contrato(); var B=blocosCrit(CRIT_TXT.pags); var its=(c.itens||[]).filter(function(i){ return !i.criterioAprovado; }); var lote=8, feitos=0, achou=0;
+  try{
+    for(var k=0;k<its.length;k+=lote){ var parte=its.slice(k,k+lote); aguarde("A IA está ligando os critérios aos itens ("+Math.min(k+lote,its.length)+" de "+its.length+")...");
+      var corpo=parte.map(function(i,ix){ var mb=melhoresBlocos(B,i,3); var cs=candServicos(i.desc,6); return "ITEM "+ix+" | código: "+(i.codigo||"-")+" | "+i.desc+" | unidade: "+i.un+"\nTRECHOS DO DOCUMENTO:\n"+(mb.length?mb.map(function(b){ return "[pág. "+b.p+"] "+b.t.slice(0,1100); }).join("\n---\n"):"(nenhum trecho encontrado)")+"\nFVS POSSÍVEIS: "+(cs.length?cs.map(function(s){ return s.id+"="+s.nome; }).join("; "):"(nenhuma)"); }).join("\n\n=====\n\n");
+      var r=await ia("MED_CRITERIO. Você é engenheiro de medição de obras de saneamento e construção civil no Brasil. Para cada ITEM abaixo, escreva o CRITÉRIO DE MEDIÇÃO (como é medido e pago: unidade, o que se mede, o que inclui e o que se desconta) em até 3 frases curtas, usando SOMENTE o que está nos TRECHOS DO DOCUMENTO daquele item. Não use conhecimento próprio nem invente regra; se os trechos não tratam do item, devolva criterio vazio. Em ref, cite a página (ex.: pág. 12, subitem 4.3). Em fvs, escolha de 0 a 2 ids da lista FVS POSSÍVEIS que comprovam a execução do item (só se forem do mesmo serviço; senão lista vazia).\n\n"+corpo+"\n\nResponda SOMENTE com JSON: {\"itens\":[{\"i\":0,\"criterio\":\"\",\"ref\":\"\",\"fvs\":[]}]}",2600);
+      var j={}; try{ j=lerJSON(r); }catch(e){ j={itens:[]}; }
+      (j.itens||[]).forEach(function(x){ var it=parte[+x.i]; if(!it) return; if(x.criterio&&String(x.criterio).trim()){ it.criterio=String(x.criterio).trim().slice(0,900); it.critRef=String(x.ref||"").slice(0,120); it.critIA=true; achou++; } if(Array.isArray(x.fvs)&&x.fvs.length){ var ok=x.fvs.filter(function(id){ return typeof SERVICOS!=="undefined"&&SERVICOS.some(function(s){ return s.id===id; }); }).slice(0,2); if(ok.length){ it.servicos=ok; it.servAuto=true; } } });
+      feitos+=parte.length; }
+    c.critDoc={nome:CRIT_TXT.nome,paginas:CRIT_TXT.paginas,em:agora(),por:quem()}; c.critAprovado=null; gravar("medContratos",c); log("Leu critérios de medição",c.nome+" · "+CRIT_TXT.nome); salvar(); CRIT_TXT=null;
+    toast("✅ Critério encontrado para "+achou+" de "+feitos+" itens. Revise e aprove."); mgiMedItens(); }
+  catch(e){ gravar("medContratos",c); salvar(); alert("A leitura parou: "+(e.message||e)+"\nO que já foi lido ficou salvo."); mgiMedItens(); } }
+
+// ───────── itens: revisão e aprovação ─────────
+var IBUSCA="", IFILT="todos";
+window.mgiMedItens=function(){ var c=contrato(); if(!c) return mgiMedicao(); var med=medidoPorItem(c), lan=lancadoPorItem(c), R=regras(c); var q=norm(IBUSCA);
+  var L=(c.itens||[]).filter(function(i){ if(q&&norm([i.codigo,i.desc,i.grupo,i.criterio].join(" ")).indexOf(q)<0) return false; if(IFILT==="semcrit") return !i.criterio; if(IFILT==="semfvs") return !(i.servicos||[]).length; if(IFILT==="alerta") return num(i.qtd)>0&&num(lan[i.id])/num(i.qtd)*100>=R.alertaPct; return true; });
+  var g="";
+  modal('<h3>📋 Itens e critérios</h3><p class="md-sub">'+E(nomeContrato(c))+(c.critAprovado?' · ✅ aprovados por '+E(c.critAprovado.por)+' em '+dhBR(c.critAprovado.em):' · aguardando aprovação')+'</p>'+
+   '<input class="rg-busca" type="search" placeholder="Buscar item, código ou critério" value="'+E(IBUSCA)+'" onchange="mgiMedIBusca(this.value)">'+
+   '<div class="md-chips">'+[["todos","Todos"],["semcrit","Sem critério"],["semfvs","Sem FVS"],["alerta","Perto do limite"]].map(function(f){ return '<button class="'+(IFILT===f[0]?"on":"")+'" onclick="mgiMedIFilt(\''+f[0]+'\')">'+f[1]+'</button>'; }).join("")+'</div>'+
+   '<div class="rg-lista">'+L.map(function(i){ var h=""; if(i.grupo&&i.grupo!==g){ g=i.grupo; h='<div class="md-grp">'+E(i.grupo)+'</div>'; } var p=num(i.qtd)>0?num(lan[i.id])/num(i.qtd)*100:0;
+     return h+'<div class="rg-it md-it" style="border-left-color:'+(i.criterio?((i.servicos||[]).length?"var(--green)":"#107DE0"):"#D97706")+'" onclick="mgiMedItemForm(\''+i.id+'\')"><div class="rg-tx"><span class="rg-tp">'+E(i.codigo||"s/ código")+' · '+E(i.un)+' · '+fq(i.qtd)+(i.pu?' × '+fr(i.pu):'')+(i.tipo==="evento"?' · por evento':'')+'</span><b>'+E(i.desc)+'</b><span>'+(i.criterio?'📐 '+E(String(i.criterio).slice(0,150))+(String(i.criterio).length>150?'…':''):'<em>Sem critério de medição</em>')+'</span><span>'+((i.servicos||[]).length?'✅ FVS: '+E((i.servicos||[]).map(servNome).join(", ")):'⚪ Sem FVS vinculada')+'</span>'+
+       '<div class="md-mini"><i style="width:'+Math.min(100,pct(num(med[i.id]),num(i.qtd)))+'%"></i><i class="ap" style="width:'+Math.max(0,Math.min(100,p)-Math.min(100,pct(num(med[i.id]),num(i.qtd))))+'%"></i></div><span>Lançado '+fq(lan[i.id]||0)+' ('+fq(p,1)+'%) · medido '+fq(med[i.id]||0)+' · saldo '+fq(num(i.qtd)-num(med[i.id]))+'</span></div></div>'; }).join("")+(L.length?'':'<p class="pi-nada">Nenhum item.</p>')+'</div>'+
+   (ro()?'':'<div class="md-grid md-g2"><button onclick="mgiMedItemForm()">➕ Novo item</button><button onclick="mgiMedCriterios()">📄 Ler critérios com a IA</button></div><div class="md-grid md-g2"><button onclick="mgiMedImportar()">📥 Importar planilha</button><button onclick="mgiMedBibSalvar()">📚 Salvar na biblioteca</button></div>')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(ro()||c.critAprovado?'':'<button class="ac5-save" onclick="mgiMedAprovarCrit()">Aprovar critérios</button>')+'</div>'); };
+window.mgiMedIBusca=function(v){ IBUSCA=v; mgiMedItens(); }; window.mgiMedIFilt=function(v){ IFILT=v; mgiMedItens(); };
+window.mgiMedAprovarCrit=function(){ var c=contrato(); var sem=(c.itens||[]).filter(function(i){ return !i.criterio; }).length; if(sem&&!confirm(sem+" item(ns) ainda sem critério. Esses itens serão medidos só pela unidade da planilha. Aprovar assim mesmo?")) return; c.critAprovado={por:quem(),em:agora()}; gravar("medContratos",c); log("Aprovou critérios de medição",c.nome); salvar(); toast("✅ Critérios aprovados."); mgiMedicao(); };
+var IT=null;
+window.mgiMedItemForm=function(id){ var c=contrato(); var i=id&&item(c,id); IT=i?JSON.parse(JSON.stringify(i)):{id:uid("mi"),codigo:"",desc:"",un:"m",qtd:0,pu:0,grupo:"",criterio:"",servicos:[],tipo:"qtd",eventos:[],exigeFoto:false,novo:true}; var dis=ro()?" disabled":"";
+  var cs=candServicos(IT.desc,8).filter(function(s){ return (IT.servicos||[]).indexOf(s.id)<0; });
+  modal('<h3>'+(IT.novo?"➕ Novo item":"Item do contrato")+'</h3>'+
+   '<div class="fm-g2"><label>Código<input id="mi-cod" value="'+E(IT.codigo)+'"'+dis+'></label><label>Grupo<input id="mi-grp" value="'+E(IT.grupo)+'"'+dis+'></label></div>'+
+   '<label>Descrição<textarea id="mi-desc" rows="2"'+dis+'>'+E(IT.desc)+'</textarea></label>'+
+   '<div class="fm-g3"><label>Unidade<input id="mi-un" value="'+E(IT.un)+'"'+dis+'></label><label>Qtd. contratada<input id="mi-qtd" inputmode="decimal" value="'+E(fq(IT.qtd))+'"'+dis+'></label><label>Preço unitário<input id="mi-pu" inputmode="decimal" value="'+(IT.pu?E(fq(IT.pu,2)):"")+'"'+dis+'></label></div>'+
+   '<label>Critério de medição'+(IT.critRef?' <small>('+E(IT.critRef)+')</small>':'')+'<textarea id="mi-crit" rows="4" placeholder="Como o item é medido e pago, conforme o contrato"'+dis+'>'+E(IT.criterio)+'</textarea></label>'+
+   '<div class="pet-s"><b>FVS que comprovam a execução</b><div class="md-svc">'+(IT.servicos||[]).map(function(s){ return '<label><input type="checkbox" class="mi-svc" value="'+E(s)+'" checked'+dis+'> '+E(servNome(s))+'</label>'; }).join("")+cs.map(function(s){ return '<label class="sug"><input type="checkbox" class="mi-svc" value="'+E(s.id)+'"'+dis+'> '+E(s.nome)+'</label>'; }).join("")+'</div>'+(ro()?'':'<select id="mi-svc-add"><option value="">+ Outra FVS...</option>'+(typeof SERVICOS!=="undefined"?SERVICOS.map(function(s){ return '<option value="'+s.id+'">'+E(s.nome)+'</option>'; }).join(""):"")+'</select>')+'</div>'+
+   '<label>Forma de medição<select id="mi-tipo" onchange="document.getElementById(\'mi-ev\').style.display=this.value===\'evento\'?\'\':\'none\'"'+dis+'><option value="qtd"'+(IT.tipo!=="evento"?" selected":"")+'>Por quantidade executada</option><option value="evento"'+(IT.tipo==="evento"?" selected":"")+'>Por evento ou etapa (% do item)</option></select></label>'+
+   '<div id="mi-ev" style="'+(IT.tipo==="evento"?"":"display:none")+'"><label>Eventos (um por linha: nome | % do item)<textarea id="mi-evs" rows="4" placeholder="Escavação e assentamento | 60\nReaterro | 25\nRecomposição | 15"'+dis+'>'+E((IT.eventos||[]).map(function(e){ return e.nome+" | "+e.pct; }).join("\n"))+'</textarea></label></div>'+
+   '<label class="md-ck"><input type="checkbox" id="mi-foto"'+(IT.exigeFoto?" checked":"")+dis+'> Exigir foto no lançamento deste item</label>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedItens()">Voltar</button>'+(!ro()&&!IT.novo?'<button class="ac5-cancel" onclick="mgiMedItemExcluir()">Excluir</button>':'')+(ro()?'':'<button class="ac5-save" onclick="mgiMedItemSalvar()">Salvar</button>')+'</div>'); };
+window.mgiMedItemSalvar=function(){ var c=contrato(); var g=function(i){ return (document.getElementById(i)||{}).value||""; };
+  IT.codigo=g("mi-cod").trim(); IT.grupo=g("mi-grp").trim(); IT.desc=g("mi-desc").trim(); IT.un=g("mi-un").trim()||"un"; IT.qtd=num(g("mi-qtd")); IT.pu=num(g("mi-pu"));
+  var cr=g("mi-crit").trim(); if(cr!==IT.criterio){ IT.criterio=cr; IT.critIA=false; } IT.tipo=g("mi-tipo")==="evento"?"evento":"qtd"; IT.exigeFoto=!!(document.getElementById("mi-foto")||{}).checked;
+  IT.servicos=[].slice.call(document.querySelectorAll(".mi-svc:checked")).map(function(x){ return x.value; }); var ad=g("mi-svc-add"); if(ad&&IT.servicos.indexOf(ad)<0) IT.servicos.push(ad); IT.servAuto=false;
+  IT.eventos=g("mi-evs").split("\n").map(function(l){ var p=l.split("|"); return {nome:(p[0]||"").trim(),pct:num(p[1])}; }).filter(function(e){ return e.nome&&e.pct>0; });
+  if(!IT.desc){ alert("Informe a descrição."); return; } if(IT.tipo==="evento"){ var s=IT.eventos.reduce(function(a,e){ return a+e.pct; },0); if(Math.abs(s-100)>0.01){ alert("A soma dos eventos deve dar 100% (está em "+fq(s,2)+"%)."); return; } }
+  var nv=IT.novo; delete IT.novo; c.itens=c.itens||[]; var k=c.itens.findIndex(function(x){ return x.id===IT.id; }); if(k>=0) c.itens[k]=IT; else c.itens.push(IT); if(c.critAprovado&&!nv) c.critAlterado={por:quem(),em:agora(),item:IT.codigo||IT.desc};
+  gravar("medContratos",c); salvar(); mgiMedItens(); };
+window.mgiMedItemExcluir=function(){ var c=contrato(); if(lancs(c).some(function(l){ return l.itemId===IT.id; })){ alert("Este item já tem lançamentos. Exclua os lançamentos antes."); return; } if(!confirm("Excluir este item do contrato?")) return; c.itens=(c.itens||[]).filter(function(x){ return x.id!==IT.id; }); gravar("medContratos",c); salvar(); mgiMedItens(); };
+
+// ───────── biblioteca de critérios ─────────
+window.mgiMedBiblioteca=function(modo){ var B=vivos(state.medBiblioteca); var c=contrato();
+  modal('<h3>📚 Biblioteca de critérios</h3><p class="md-sub">Modelos de critérios da empresa, para reaproveitar em obras com o mesmo contratante.</p>'+
+   (B.length?'<div class="rg-lista">'+B.map(function(b){ return '<div class="rg-it"><div class="rg-tx"><span class="rg-tp">'+E(b.contratante||"")+' · '+(b.itens||[]).length+' itens</span><b>'+E(b.nome)+'</b><span>'+E(b.origem||"")+' · '+dBR(b.criadoEm)+'</span>'+(ro()?'':'<div class="md-bts">'+(c?'<button onclick="mgiMedBibAplicar(\''+b.id+'\')">Aplicar no contrato atual</button>':'')+(c&&!(c.itens||[]).length?'<button onclick="mgiMedBibCriar(\''+b.id+'\')">Criar os itens</button>':'')+'<button onclick="mgiMedBibExcluir(\''+b.id+'\')">Excluir</button></div>')+'</div></div>'; }).join("")+'</div>':'<p class="pi-nada">Nenhum modelo ainda. Abra um contrato com critérios aprovados e toque em "Salvar na biblioteca".</p>')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="'+(modo==="aplicar"?"mgiMedCriterios()":"mgiMedicao()")+'">Voltar</button></div>'); };
+window.mgiMedBibSalvar=function(){ var c=contrato(); var its=(c.itens||[]).filter(function(i){ return i.criterio||(i.servicos||[]).length; }); if(!its.length){ alert("Nenhum item com critério para salvar."); return; }
+  var nome=prompt("Nome do modelo (ex.: SABESP · critérios de medição de redes):",(c.contratante?c.contratante+" · ":"")+"critérios de "+(c.nome||"contrato")); if(!nome) return;
+  var b={id:uid("mb"),obraId:null,nome:nome.trim(),contratante:c.contratante||"",origem:"Contrato "+(c.nome||"")+" · "+obraNm(c.obraId),criadoEm:agora(),criadoPor:quem(),itens:its.map(function(i){ return {codigo:i.codigo,desc:i.desc,un:i.un,criterio:i.criterio,critRef:i.critRef||"",servicos:i.servicos||[],tipo:i.tipo,eventos:i.eventos||[]}; })};
+  gravar("medBiblioteca",b); log("Salvou critérios na biblioteca",b.nome); salvar(); toast("✅ Modelo salvo na biblioteca da empresa."); };
+function similar(a,b){ var A=toks(a), B=toks(b); if(!A.length||!B.length) return 0; var s=0; A.forEach(function(w){ if(B.indexOf(w)>=0) s++; }); return s/Math.max(A.length,B.length); }
+window.mgiMedBibAplicar=function(id){ var b=vivos(state.medBiblioteca).find(function(x){ return x.id===id; }), c=contrato(); if(!b||!c) return; var n=0;
+  (c.itens||[]).forEach(function(i){ var m=(b.itens||[]).find(function(x){ return x.codigo&&i.codigo&&norm(x.codigo)===norm(i.codigo); }); if(!m){ var best=null,bs=0; (b.itens||[]).forEach(function(x){ var s=similar(i.desc,x.desc); if(s>bs){ bs=s; best=x; } }); if(bs>=.6) m=best; }
+    if(m){ if(m.criterio&&!i.criterio){ i.criterio=m.criterio; i.critRef=(m.critRef?m.critRef+" · ":"")+"biblioteca"; } if(!(i.servicos||[]).length&&(m.servicos||[]).length) i.servicos=m.servicos.slice(); if(m.tipo==="evento"&&i.tipo!=="evento"){ i.tipo="evento"; i.eventos=JSON.parse(JSON.stringify(m.eventos||[])); } n++; } });
+  c.critAprovado=null; gravar("medContratos",c); salvar(); toast("✅ "+n+" itens receberam critério da biblioteca. Revise e aprove."); mgiMedItens(); };
+window.mgiMedBibCriar=function(id){ var b=vivos(state.medBiblioteca).find(function(x){ return x.id===id; }), c=contrato(); if(!b||!c) return; c.itens=(b.itens||[]).map(function(x){ return Object.assign({id:uid("mi"),qtd:0,pu:0,grupo:""},JSON.parse(JSON.stringify(x))); }); gravar("medContratos",c); salvar(); toast("Itens criados. Informe as quantidades e preços desta obra."); mgiMedItens(); };
+window.mgiMedBibExcluir=function(id){ if(!confirm("Excluir este modelo da biblioteca?")) return; state.medBiblioteca=(state.medBiblioteca||[]).filter(function(x){ return x.id!==id; }); lapide(id); salvar(); mgiMedBiblioteca(); };
+
+// ───────── lançamento de campo ─────────
+var LC=null;
+window.mgiMedLancar=function(id,itemId){ if(ro()) return; var c=contrato(); if(!c) return; if(!(c.itens||[]).length){ alert("Importe a planilha do contrato primeiro."); return mgiMedImportar(); }
+  var l=id&&vivos(state.medLanc).find(function(x){ return x.id===id; }); if(l&&l.boletimId){ var bb=vivos(state.medBoletins).find(function(x){ return x.id===l.boletimId; }); if(bb&&bb.status!=="rascunho"){ alert("Este lançamento já foi medido no boletim nº "+bb.numero+" e não pode ser alterado."); return; } }
+  LC=l?JSON.parse(JSON.stringify(l)):{id:uid("ml"),obraId:obraId(),contratoId:c.id,itemId:itemId||"",data:hoje(),qtd:"",memoria:"",calc:{},trechoId:"",frente:"",eventoIdx:"",executor:"",fotos:[],obs:"",autor:quem(),criadoEm:agora()};
+  lcRender(); };
+function lcRender(){ var c=acharC(LC.contratoId)||contrato(); var it=item(c,LC.itemId), T=trechosObra(), lan=lancadoPorItem(c), R=regras(c); var subs=contratos().filter(function(x){ return x.tipo==="sub"&&x.id!==c.id; });
+  var sug=[]; if(it&&LC.trechoId&&/^m$|^ml$|^m\.?$|metro/i.test(it.un)){ var t=vivos(state.trechos).find(function(x){ return x.id===LC.trechoId; }); if(t&&num(t.extensao)) sug.push(["Extensão do trecho "+trechoNome(t.id),num(t.extensao),"Extensão do trecho "+trechoNome(t.id)+" = "+fq(num(t.extensao))+" m"]); }
+  var dispo=it?num(it.qtd)-num(lan[it.id])+(vivos(state.medLanc).some(function(x){ return x.id===LC.id; })?num((vivos(state.medLanc).find(function(x){ return x.id===LC.id; })||{}).qtd):0):0;
+  var usados={}; if(it&&it.tipo==="evento") lancs(c).forEach(function(x){ if(x.itemId===it.id&&x.id!==LC.id&&(x.trechoId||x.frente)===(LC.trechoId||LC.frente)) usados[x.eventoIdx]=1; });
+  modal('<h3>➕ Lançamento de medição</h3><p class="md-sub">'+E(nomeContrato(c))+'</p>'+
+   '<label>Item do contrato<select id="lc-item" onchange="mgiMedLcSet(\'itemId\',this.value)"><option value="">Selecione o item</option>'+(c.itens||[]).map(function(i){ return '<option value="'+i.id+'"'+(i.id===LC.itemId?" selected":"")+'>'+E((i.codigo?i.codigo+" · ":"")+String(i.desc).slice(0,90)+" ("+i.un+")")+'</option>'; }).join("")+'</select></label>'+
+   (it?'<div class="md-crit"><b>📐 Critério de medição</b><span>'+(it.criterio?E(it.criterio):"Sem critério cadastrado: medir pela unidade da planilha ("+E(it.un)+").")+'</span><i>Contratado '+fq(it.qtd)+' '+E(it.un)+' · lançado '+fq(lan[it.id]||0)+' · disponível '+fq(dispo)+'</i></div>':'')+
+   '<div class="fm-g2"><label>Data<input type="date" id="lc-data" value="'+E(LC.data)+'"></label><label>Trecho<select id="lc-tr" onchange="mgiMedLcSet(\'trechoId\',this.value)"><option value="">—</option>'+T.map(function(t){ return '<option value="'+t.id+'"'+(t.id===LC.trechoId?" selected":"")+'>'+E(trechoNome(t.id))+'</option>'; }).join("")+'</select></label></div>'+
+   '<label>Frente / local<input id="lc-frente" value="'+E(LC.frente)+'" placeholder="Rua, PV, pavimento, área"></label>'+
+   (it&&it.tipo==="evento"?'<label>Evento executado<select id="lc-ev" onchange="mgiMedLcEv(this.value)"><option value="">Selecione</option>'+(it.eventos||[]).map(function(e,ix){ return '<option value="'+ix+'"'+(String(ix)===String(LC.eventoIdx)?" selected":"")+(usados[ix]?' disabled':'')+'>'+E(e.nome)+' · '+fq(e.pct,2)+'%'+(usados[ix]?' (já lançado neste local)':'')+'</option>'; }).join("")+'</select></label>':
+   '<div class="md-calc"><b>Memória de cálculo</b><div class="md-chips">'+[["m","Comprimento"],["a","Área C×L"],["v","Volume C×L×P"],["n","Contagem"]].map(function(k){ return '<button class="'+((LC.calc||{}).tipo===k[0]?"on":"")+'" onclick="mgiMedCalcTipo(\''+k[0]+'\')">'+k[1]+'</button>'; }).join("")+'</div>'+calcCampos()+(sug.length?'<div class="md-sug">'+sug.map(function(s,ix){ return '<button onclick="mgiMedSug('+ix+')">💡 Usar '+E(s[0])+': '+fq(s[1])+'</button>'; }).join("")+'</div>':'')+'</div>')+
+   '<div class="fm-g2"><label>Quantidade'+(it?' ('+E(it.un)+')':'')+'<input id="lc-qtd" inputmode="decimal" value="'+E(LC.qtd===""?"":fq(LC.qtd))+'"'+(it&&it.tipo==="evento"?" readonly":"")+'></label><label>Executado por<select id="lc-exec"><option value="">Equipe própria</option>'+subs.map(function(s){ return '<option value="'+s.id+'"'+(LC.executor===s.id?" selected":"")+'>'+E(s.subNome||s.nome)+'</option>'; }).join("")+'</select></label></div>'+
+   '<label>Memória / observação<textarea id="lc-mem" rows="2" placeholder="Ex.: PV-03 a PV-04, 62,4 m (eixo a eixo)">'+E(LC.memoria)+'</textarea></label>'+
+   '<div class="pet-s"><b>Fotos'+((R.exigeFoto||(it&&it.exigeFoto))?' (obrigatória)':'')+'</b><div class="md-fotos">'+(LC.fotos||[]).map(function(f,ix){ return '<span><img src="'+E(typeof f==="string"?f:"")+'"><button onclick="mgiMedFotoDel('+ix+')">✕</button></span>'; }).join("")+'<button class="md-addf" onclick="mgiMedFoto()">📷</button></div></div>'+
+   (it?'<div class="md-st" id="lc-st"></div>':'')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(vivos(state.medLanc).some(function(x){ return x.id===LC.id; })?'<button class="ac5-cancel" onclick="mgiMedLcExcluir()">Excluir</button>':'')+'<button class="ac5-save" onclick="mgiMedLcSalvar()">Salvar</button></div>');
+  if(it){ var s=situacao(lcLer(true),c); var el=document.getElementById("lc-st"); if(el) el.innerHTML='<i style="background:'+ST[s.st][1]+'"></i><b>'+ST[s.st][0]+'</b><span>'+E(s.txt)+'</span>'; } }
+function calcCampos(){ var k=(LC.calc||{}).tipo; if(!k) return ""; var v=LC.calc||{}, f=function(id,rot){ return '<label>'+rot+'<input id="cc-'+id+'" inputmode="decimal" value="'+E(v[id]==null?"":v[id])+'" oninput="mgiMedCalc()"></label>'; };
+  if(k==="m") return '<div class="fm-g2">'+f("c","Comprimento (m)")+f("x","Desconto (m)")+'</div>'; if(k==="a") return '<div class="fm-g3">'+f("c","Comprimento (m)")+f("l","Largura (m)")+f("x","Desconto (m²)")+'</div>'; if(k==="v") return '<div class="fm-g3">'+f("c","Comprimento (m)")+f("l","Largura (m)")+f("p","Profund. (m)")+'</div>'; return '<div class="fm-g2">'+f("n","Quantidade (un)")+'</div>'; }
+function lcLer(semAlert){ var g=function(i){ var e=document.getElementById(i); return e?e.value:undefined; }; ["data","frente"].forEach(function(k){ var v=g("lc-"+k); if(v!==undefined) LC[k]=v; }); var q=g("lc-qtd"); if(q!==undefined) LC.qtd=q===""?"":num(q); var m=g("lc-mem"); if(m!==undefined) LC.memoria=m; var x=g("lc-exec"); if(x!==undefined) LC.executor=x; var t=g("lc-tr"); if(t!==undefined) LC.trechoId=t; ["c","l","p","x","n"].forEach(function(k){ var v=g("cc-"+k); if(v!==undefined) LC.calc[k]=v; }); return LC; }
+window.mgiMedLcSet=function(k,v){ lcLer(); LC[k]=v; if(k==="itemId"){ LC.eventoIdx=""; } lcRender(); };
+window.mgiMedCalcTipo=function(k){ lcLer(); LC.calc={tipo:k}; lcRender(); };
+window.mgiMedCalc=function(){ lcLer(); var v=LC.calc||{}, k=v.tipo, r=0, txt=""; var c=num(v.c), l=num(v.l), p=num(v.p), x=num(v.x), n=num(v.n);
+  if(k==="m"){ r=c-x; txt="Comprimento "+fq(c)+" m"+(x?" − desconto "+fq(x)+" m":"")+" = "+fq(r)+" m"; } else if(k==="a"){ r=c*l-x; txt="Área "+fq(c)+" × "+fq(l)+(x?" − "+fq(x):"")+" = "+fq(r)+" m²"; } else if(k==="v"){ r=c*l*p; txt="Volume "+fq(c)+" × "+fq(l)+" × "+fq(p)+" = "+fq(r)+" m³"; } else if(k==="n"){ r=n; txt=fq(n)+" un"; }
+  r=Math.round(r*1000)/1000; LC.qtd=r; LC.memoria=txt; var q=document.getElementById("lc-qtd"); if(q) q.value=fq(r); var m=document.getElementById("lc-mem"); if(m) m.value=txt; };
+window.mgiMedSug=function(ix){ lcLer(); var c=acharC(LC.contratoId), it=item(c,LC.itemId), t=vivos(state.trechos).find(function(x){ return x.id===LC.trechoId; }); if(!t) return; LC.qtd=num(t.extensao); LC.memoria="Extensão do trecho "+trechoNome(t.id)+" = "+fq(num(t.extensao))+" m"+(t.diametro?" (DN "+t.diametro+")":""); LC.calc={tipo:"m",c:fq(num(t.extensao))}; lcRender(); };
+window.mgiMedLcEv=function(ix){ lcLer(); var c=acharC(LC.contratoId), it=item(c,LC.itemId); LC.eventoIdx=ix; var e=it&&(it.eventos||[])[+ix]; if(e){ LC.qtd=Math.round(num(it.qtd)*e.pct/100*1000)/1000; LC.memoria="Evento: "+e.nome+" ("+fq(e.pct,2)+"% do item)"; } lcRender(); };
+window.mgiMedFoto=async function(){ lcLer(); var f=await escolherArquivo("image/*"); if(!f) return; try{ var src=await new Promise(function(r,j){ var fr=new FileReader(); fr.onload=function(){ r(fr.result); }; fr.onerror=j; fr.readAsDataURL(f); }); src=await reduzir(src); LC.fotos=(LC.fotos||[]).concat([src]); lcRender(); }catch(e){ alert("Não foi possível anexar a foto."); } };
+function reduzir(src){ return new Promise(function(res){ var im=new Image(); im.onload=function(){ var k=Math.min(1,1400/Math.max(im.width,im.height)); var cv=document.createElement("canvas"); cv.width=Math.round(im.width*k); cv.height=Math.round(im.height*k); var x=cv.getContext("2d"); x.drawImage(im,0,0,cv.width,cv.height); var txt=new Date().toLocaleString("pt-BR")+(LC.frente?" · "+LC.frente:""); x.font="bold "+Math.max(14,Math.round(cv.width/45))+"px sans-serif"; x.fillStyle="rgba(0,0,0,.55)"; x.fillRect(0,cv.height-Math.round(cv.width/22),cv.width,Math.round(cv.width/22)); x.fillStyle="#fff"; x.fillText(txt,10,cv.height-Math.round(cv.width/70)); res(cv.toDataURL("image/jpeg",.8)); }; im.onerror=function(){ res(src); }; im.src=src; }); }
+window.mgiMedFotoDel=function(ix){ lcLer(); LC.fotos.splice(ix,1); lcRender(); };
+window.mgiMedLcSalvar=function(){ lcLer(); var c=acharC(LC.contratoId), it=item(c,LC.itemId), R=regras(c);
+  if(!it){ alert("Selecione o item do contrato."); return; } if(!(num(LC.qtd)>0)){ alert(it.tipo==="evento"?"Selecione o evento executado.":"Informe a quantidade."); return; }
+  if((R.exigeFoto||it.exigeFoto)&&!(LC.fotos||[]).length){ alert("Este item exige foto. Anexe pelo menos uma."); return; }
+  var outros=lancs(c).filter(function(x){ return x.itemId===it.id&&x.id!==LC.id; }).reduce(function(a,x){ return a+num(x.qtd); },0), tot=outros+num(LC.qtd);
+  if(num(it.qtd)>0&&tot>num(it.qtd)+1e-9){ if(R.bloquearAcima){ alert("Lançamento bloqueado: ultrapassa a quantidade contratada.\nContratado "+fq(it.qtd)+" "+it.un+" · já lançado "+fq(outros)+" · disponível "+fq(Math.max(0,num(it.qtd)-outros))+".\n\nSe houver aditivo, atualize a quantidade do item."); return; } if(!confirm("Este lançamento passa a quantidade contratada ("+fq(pct(tot,num(it.qtd)),1)+"%). Salvar assim mesmo?")) return; }
+  LC.qtd=num(LC.qtd); var nv=!vivos(state.medLanc).some(function(x){ return x.id===LC.id; }); gravar("medLanc",LC); log(nv?"Lançou medição":"Alterou medição",(it.codigo||"")+" "+String(it.desc).slice(0,50)+" · "+fq(LC.qtd)+" "+it.un);
+  var gemeo=""; if(nv&&LC.executor){ var sc=acharC(LC.executor); var si=sc&&(sc.itens||[]).find(function(x){ return (x.base&&x.base===it.id)||(x.codigo&&it.codigo&&norm(x.codigo)===norm(it.codigo)); }); if(si){ var tw=JSON.parse(JSON.stringify(LC)); tw.id=uid("ml"); tw.contratoId=sc.id; tw.itemId=si.id; tw.executor=""; tw.gemeoDe=LC.id; tw.fotos=(LC.fotos||[]).slice(); gravar("medLanc",tw); gemeo=" Também lançado no contrato de "+(sc.subNome||sc.nome)+"."; } }
+  salvar(); var p=num(it.qtd)>0?tot/num(it.qtd)*100:0; var s=situacao(LC,c);
+  toast((s.st==="retido"?"🔴 Salvo, mas retido: ":s.st==="semfvs"?"🟠 Salvo. Falta FVS: ":"✅ Lançamento salvo. ")+(s.st==="apto"||s.st==="livre"?"":E(s.txt)+".")+(p>=R.alertaPct?" ⚠️ Item com "+fq(p,1)+"% do contratado.":"")+gemeo);
+  mgiMedicao(); };
+window.mgiMedLcExcluir=function(){ if(LC.boletimId){ alert("Retire o lançamento do boletim antes de excluir."); return; } if(!confirm("Excluir este lançamento?")) return; state.medLanc=(state.medLanc||[]).filter(function(x){ return x.id!==LC.id; }); lapide(LC.id); salvar(); mgiMedLancs(); };
+
+// ───────── lista de lançamentos ─────────
+var LFILT="todos";
+window.mgiMedLancs=function(){ var c=contrato(); if(!c) return mgiMedicao(); var L=lancs(c).sort(function(a,b){ return String(b.data).localeCompare(String(a.data))||String(b.criadoEm).localeCompare(String(a.criadoEm)); });
+  var cont={}; L.forEach(function(l){ var s=stLanc(l,c).st; cont[s]=(cont[s]||0)+1; });
+  var V=L.filter(function(l){ return LFILT==="todos"||stLanc(l,c).st===LFILT; });
+  modal('<h3>🧾 Lançamentos</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+L.length+' lançamentos</p>'+
+   '<div class="mp-leg">'+Object.keys(ST).map(function(k){ return '<button class="'+(LFILT===k?"on":"")+'" onclick="mgiMedLFilt(\''+k+'\')"><i style="background:'+ST[k][1]+'"></i>'+ST[k][0]+' <b>'+(cont[k]||0)+'</b></button>'; }).join("")+(LFILT!=="todos"?'<button onclick="mgiMedLFilt(\'todos\')">Todos</button>':'')+'</div>'+
+   '<div class="rg-lista">'+V.map(function(l){ var it=item(c,l.itemId)||{}, s=stLanc(l,c); return '<div class="rg-it" style="border-left-color:'+ST[s.st][1]+'" onclick="'+(ro()?"":"mgiMedLancar('"+l.id+"')")+'"><div class="rg-tx"><span class="rg-tp" style="color:'+ST[s.st][1]+'">'+ST[s.st][0]+' · '+dBR(l.data)+'</span><b>'+E((it.codigo?it.codigo+" · ":"")+String(it.desc||"Item removido").slice(0,80))+'</b><span>'+fq(l.qtd)+' '+E(it.un||"")+(it.pu?' · '+fr(num(l.qtd)*num(it.pu)):'')+(l.trechoId?' · '+E(trechoNome(l.trechoId)):'')+(l.frente?' · '+E(l.frente):'')+'</span><span>'+E(s.txt)+(l.memoria?' · '+E(String(l.memoria).slice(0,90)):'')+'</span><span>'+E(l.autor||"")+((l.fotos||[]).length?' · 📷 '+(l.fotos||[]).length:'')+(l.executor?' · '+E((acharC(l.executor)||{}).subNome||"sub"):'')+'</span></div></div>'; }).join("")+(V.length?'':'<p class="pi-nada">Nenhum lançamento.</p>')+'</div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(ro()?'':'<button class="ac5-save" onclick="mgiMedLancar()">➕ Lançar</button>')+'</div>'); };
+window.mgiMedLFilt=function(v){ LFILT=v; mgiMedLancs(); };
+
+// ───────── boletins ─────────
+window.mgiMedBoletins=function(){ var c=contrato(); if(!c) return mgiMedicao(); var B=boletins(c).slice().reverse(); if(ro()) B=B.filter(function(b){ return b.status!=="rascunho"; });
+  var cor={rascunho:"#94a3b8",enviado:"#D97706",aprovado:"#0A9E6C"}, nome={rascunho:"Rascunho",enviado:"Enviado à fiscalização",aprovado:"Aprovado"};
+  modal('<h3>📑 Boletins de medição</h3><p class="md-sub">'+E(nomeContrato(c))+'</p>'+
+   '<div class="rg-lista">'+B.map(function(b){ var v=totBol(b,c); return '<div class="rg-it" style="border-left-color:'+cor[b.status]+'" onclick="mgiMedBolVer(\''+b.id+'\')"><div class="rg-tx"><span class="rg-tp" style="color:'+cor[b.status]+'">'+nome[b.status]+(b.assinFiscal?' · ✍️ assinado':'')+'</span><b>Boletim nº '+b.numero+' · '+dBR(b.ini)+' a '+dBR(b.fim)+'</b><span>'+(b.linhas||[]).length+' itens · '+fr(v.liq)+(v.glosa?' · glosa '+fr(v.glosa):'')+'</span></div></div>'; }).join("")+(B.length?'':'<p class="pi-nada">Nenhum boletim ainda.</p>')+'</div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(ro()?'':'<button class="ac5-save" onclick="mgiMedBolNovo()">➕ Novo boletim</button>')+'</div>'); };
+function totBol(b,c){ var br=0, gl=0; (b.linhas||[]).forEach(function(ln){ var pu=num(ln.pu); br+=num(ln.qtdPeriodo)*pu; gl+=glosaLinha(b,ln)*pu; }); return {bruto:br,glosa:gl,liq:br-gl}; }
+window.mgiMedBolNovo=function(){ var c=contrato(); if(!c.critAprovado){ if(!confirm("Os critérios de medição ainda não foram aprovados. Criar o boletim assim mesmo?")) return; }
+  var B=boletins(c); if(B.some(function(b){ return b.status==="rascunho"; })){ alert("Já existe um boletim em rascunho. Conclua ou exclua antes de abrir outro."); return; }
+  var ult=B[B.length-1]; var ini=ult?new Date(Date.parse(ult.fim)+864e5).toISOString().slice(0,10):(c.dataIni||hoje().slice(0,8)+"01"); var d=new Date(); var fim=new Date(d.getFullYear(),d.getMonth()+1,0); fim=new Date(fim-fim.getTimezoneOffset()*6e4).toISOString().slice(0,10); if(fim<ini) fim=hoje();
+  modal('<h3>➕ Novo boletim de medição</h3><p class="md-sub">'+E(nomeContrato(c))+' · boletim nº '+((ult?ult.numero:0)+1)+'</p><div class="fm-g2"><label>De<input type="date" id="bn-ini" value="'+ini+'"></label><label>Até<input type="date" id="bn-fim" value="'+fim+'"></label></div>'+
+   '<p class="md-dica">Entram os lançamentos do período ainda não medidos. Os aptos (FVS conforme) entram no boletim; os retidos por NC ou sem FVS ficam listados à parte e voltam para o próximo boletim quando liberados.</p>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedBoletins()">Voltar</button><button class="ac5-save" onclick="mgiMedBolCriar()">Montar boletim</button></div>'); };
+window.mgiMedBolCriar=function(){ var c=contrato(); var ini=document.getElementById("bn-ini").value, fim=document.getElementById("bn-fim").value; if(!ini||!fim||fim<ini){ alert("Período inválido."); return; }
+  var B=boletins(c), ult=B[B.length-1]; var cand=lancs(c).filter(function(l){ return !l.boletimId&&String(l.data)<=fim; }); var apt=[], ret=[];
+  cand.forEach(function(l){ var s=situacao(l,c); if(s.st==="apto"||s.st==="livre") apt.push(l); else ret.push({id:l.id,st:s.st,txt:s.txt}); });
+  if(!apt.length&&!confirm("Nenhum lançamento apto no período. Criar o boletim vazio?")) return;
+  var b={id:uid("mbol"),obraId:c.obraId,contratoId:c.id,numero:(ult?ult.numero:0)+1,ini:ini,fim:fim,status:"rascunho",linhas:[],retidos:ret,criadoEm:agora(),criadoPor:quem(),historico:[{em:agora(),por:quem(),papel:"empresa",acao:"Boletim montado",qtd:apt.length}]};
+  var ant=medidoPorItem(c); var por={}; apt.forEach(function(l){ (por[l.itemId]=por[l.itemId]||[]).push(l); });
+  (c.itens||[]).forEach(function(i){ var L=por[i.id]; if(!L) return; b.linhas.push({itemId:i.id,codigo:i.codigo,desc:i.desc,un:i.un,qtdContr:num(i.qtd),pu:num(i.pu),criterio:i.criterio||"",qtdAnt:num(ant[i.id]),qtdPeriodo:Math.round(L.reduce(function(a,l){ return a+num(l.qtd); },0)*1000)/1000,lancIds:L.map(function(l){ return l.id; })}); });
+  apt.forEach(function(l){ l.boletimId=b.id; gravar("medLanc",l); }); gravar("medBoletins",b); log("Montou boletim de medição","nº "+b.numero+" · "+c.nome); salvar(); mgiMedBolVer(b.id); };
+function achaB(id){ return vivos(state.medBoletins).find(function(x){ return x.id===id; }); }
+window.mgiMedBolVer=function(id){ var b=achaB(id); if(!b) return mgiMedBoletins(); var c=acharC(b.contratoId); var t=totBol(b,c), F=ro(), ed=!F&&b.status==="rascunho";
+  var nome={rascunho:"Rascunho",enviado:"Enviado à fiscalização",aprovado:"Aprovado"};
+  modal('<h3>📑 Boletim nº '+b.numero+'</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+dBR(b.ini)+' a '+dBR(b.fim)+' · '+nome[b.status]+'</p>'+
+   '<div class="md-kpi"><div><b>'+fr(t.bruto)+'</b><span>apresentado</span></div><div class="ret"><b>'+fr(t.glosa)+'</b><span>glosado</span></div><div class="ok"><b>'+fr(t.liq)+'</b><span>líquido</span></div></div>'+
+   '<div class="rg-lista">'+(b.linhas||[]).map(function(ln){ var fi=(b.fiscalItens||{})[ln.itemId], ge=ln.glosaEmp, acum=num(ln.qtdAnt)+medidoLinha(b,ln);
+     return '<div class="rg-it md-bl" style="border-left-color:'+(fi?(fi.decisao==="glosar"?"var(--red)":"var(--green)"):"var(--border)")+'"><div class="rg-tx"><span class="rg-tp">'+E(ln.codigo||"")+' · '+E(ln.un)+(ln.pu?' · '+fr(ln.pu):'')+'</span><b>'+E(String(ln.desc).slice(0,110))+'</b>'+
+       '<span>Período <b>'+fq(ln.qtdPeriodo)+'</b> · anterior '+fq(ln.qtdAnt)+' · acumulado '+fq(acum)+' de '+fq(ln.qtdContr)+' ('+fq(pct(acum,ln.qtdContr),1)+'%)'+(ln.pu?' · '+fr(medidoLinha(b,ln)*num(ln.pu)):'')+'</span>'+
+       (ge&&num(ge.qtd)?'<span class="md-gl">✂️ Glosa da empresa: '+fq(ge.qtd)+' '+E(ln.un)+' · '+E(ge.motivo||"")+'</span>':'')+
+       (fi?'<span class="'+(fi.decisao==="glosar"?"md-gl":"md-okf")+'">'+(fi.decisao==="glosar"?'✂️ Glosa da fiscalização: '+fq(fi.qtd)+' '+E(ln.un)+' · '+E(fi.motivo||""):'👍 Aprovado pela fiscalização')+' · '+E(fi.nome||"")+' · '+dhBR(fi.em)+'</span>':'')+
+       '<div class="md-bts"><button onclick="mgiMedBolLancs(\''+b.id+'\',\''+ln.itemId+'\')">Lançamentos ('+(ln.lancIds||[]).length+')</button>'+(ed?'<button onclick="mgiMedGlosaEmp(\''+b.id+'\',\''+ln.itemId+'\')">Glosar</button>':'')+(F&&b.status==="enviado"?'<button onclick="mgiMedFiscItem(\''+b.id+'\',\''+ln.itemId+'\',\'aprovar\')">👍 Aprovar</button><button onclick="mgiMedFiscItem(\''+b.id+'\',\''+ln.itemId+'\',\'glosar\')">✂️ Glosar</button>':'')+(!F&&b.status!=="rascunho"&&glosaLinha(b,ln)>0&&!ln.reapresentado?'<button onclick="mgiMedReapresentar(\''+b.id+'\',\''+ln.itemId+'\')">↩️ Reapresentar glosa</button>':'')+'</div></div></div>'; }).join("")+((b.linhas||[]).length?'':'<p class="pi-nada">Nenhum item apto no período.</p>')+'</div>'+
+   ((b.retidos||[]).length?'<div class="md-ret"><b>Retidos fora deste boletim ('+b.retidos.length+')</b>'+b.retidos.slice(0,12).map(function(r){ var l=vivos(state.medLanc).find(function(x){ return x.id===r.id; }); var it=l&&item(c,l.itemId); return '<span>'+(r.st==="retido"?"🔴":"🟠")+' '+E(it?(it.codigo||"")+" "+String(it.desc).slice(0,50):"Lançamento")+(l?' · '+fq(l.qtd)+' '+E(it?it.un:""):'')+' · '+E(r.txt)+'</span>'; }).join("")+'</div>':'')+
+   (b.assinFiscal?'<div class="md-ass"><img src="'+E(b.assinFiscal.img)+'"><span>✍️ Assinado pela fiscalização · '+E(b.assinFiscal.nome||"")+' · '+dhBR(b.assinFiscal.em)+'</span></div>':'')+
+   ((b.comentariosFiscal||[]).length?'<div class="md-com">'+(b.comentariosFiscal||[]).map(function(x){ return '<div class="'+(x.autor==="fiscal"?"f":"e")+'"><b>'+(x.autor==="fiscal"?"👁️ Fiscalização":"👷 Equipe")+' · '+E(x.nome||"")+'</b><span>'+E(x.texto)+'</span><i>'+dhBR(x.em)+'</i></div>'; }).join("")+'</div>':'')+
+   '<details class="md-hist"><summary>Histórico ('+(b.historico||[]).length+')</summary>'+(b.historico||[]).slice().reverse().map(function(h){ return '<span>'+dhBR(h.em)+' · '+E(h.por||"")+' · '+E(h.acao)+(h.item?' · '+E(h.item):'')+(h.qtd&&h.item?' · '+fq(h.qtd):'')+(h.motivo?' · '+E(h.motivo):'')+'</span>'; }).join("")+'</details>'+
+   '<div class="md-grid md-g2"><button onclick="mgiMedBolPDF(\''+b.id+'\')">📄 PDF do boletim</button><button onclick="mgiMedBolXLS(\''+b.id+'\')">📊 Excel</button></div>'+
+   (F&&b.status==="enviado"?'<div class="md-grid md-g2"><button onclick="mgiMedFiscComentar(\''+b.id+'\')">💬 Comentar</button>'+(b.assinFiscal?'':'<button onclick="mgiMedFiscAssinar(\''+b.id+'\')">✍️ Assinar</button>')+'</div><div class="md-grid"><button class="md-pri" onclick="mgiMedFiscAprovar(\''+b.id+'\')">✅ Aprovar o boletim</button></div>':'')+
+   (!F&&b.status==="enviado"?'<div class="md-grid md-g2"><button onclick="mgiMedResponder(\''+b.id+'\')">💬 Responder à fiscalização</button><button onclick="mgiMedAprovarExt(\''+b.id+'\')">✅ Registrar aprovação</button></div>':'')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedBoletins()">Voltar</button>'+(ed?'<button class="ac5-cancel" onclick="mgiMedBolExcluir(\''+b.id+'\')">Excluir</button><button class="ac5-save" onclick="mgiMedBolEnviar(\''+b.id+'\')">Enviar à fiscalização</button>':'')+'</div>'); };
+window.mgiMedBolLancs=function(bid,itemId){ var b=achaB(bid), c=acharC(b.contratoId), ln=(b.linhas||[]).find(function(x){ return x.itemId===itemId; }); var L=(ln.lancIds||[]).map(function(id){ return vivos(state.medLanc).find(function(x){ return x.id===id; }); }).filter(Boolean);
+  modal('<h3>Memória de cálculo</h3><p class="md-sub">'+E((ln.codigo||"")+" · "+ln.desc)+'</p>'+(ln.criterio?'<div class="md-crit"><b>📐 Critério</b><span>'+E(ln.criterio)+'</span></div>':'')+
+   '<div class="rg-lista">'+L.map(function(l){ return '<div class="rg-it"><div class="rg-tx"><span class="rg-tp">'+dBR(l.data)+' · '+E(l.autor||"")+'</span><b>'+fq(l.qtd)+' '+E(ln.un)+(l.trechoId?' · '+E(trechoNome(l.trechoId)):'')+(l.frente?' · '+E(l.frente):'')+'</b><span>'+E(l.memoria||"")+'</span>'+((l.fotosUrl||l.fotos||[]).length?'<div class="md-fotos">'+(l.fotosUrl&&l.fotosUrl.length?l.fotosUrl:l.fotos).filter(function(f){ return typeof f==="string"; }).map(function(f){ return '<span><img src="'+E(f)+'"></span>'; }).join("")+'</div>':'')+(!ro()&&b.status==="rascunho"?'<div class="md-bts"><button onclick="mgiMedBolTirar(\''+b.id+'\',\''+l.id+'\')">Tirar do boletim</button></div>':'')+'</div></div>'; }).join("")+'</div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedBolVer(\''+b.id+'\')">Voltar</button></div>'); };
+window.mgiMedBolTirar=function(bid,lid){ var b=achaB(bid); var l=vivos(state.medLanc).find(function(x){ return x.id===lid; }); if(!b||!l) return; delete l.boletimId; gravar("medLanc",l);
+  (b.linhas||[]).forEach(function(ln){ var k=(ln.lancIds||[]).indexOf(lid); if(k>=0){ ln.lancIds.splice(k,1); ln.qtdPeriodo=Math.round((num(ln.qtdPeriodo)-num(l.qtd))*1000)/1000; } }); b.linhas=(b.linhas||[]).filter(function(ln){ return (ln.lancIds||[]).length; });
+  b.historico=(b.historico||[]).concat([{em:agora(),por:quem(),papel:"empresa",acao:"Lançamento retirado do boletim",qtd:num(l.qtd)}]); gravar("medBoletins",b); salvar(); mgiMedBolVer(bid); };
+window.mgiMedGlosaEmp=function(bid,itemId){ var b=achaB(bid), ln=(b.linhas||[]).find(function(x){ return x.itemId===itemId; }); var g=ln.glosaEmp||{};
+  var q=prompt("Quantidade a glosar ("+ln.un+"), até "+fq(ln.qtdPeriodo)+". Deixe 0 para retirar a glosa:",g.qtd?fq(g.qtd):""); if(q===null) return; var n=num(q); if(n<0||n>num(ln.qtdPeriodo)){ alert("Quantidade inválida."); return; }
+  var m=n?prompt("Motivo da glosa:",g.motivo||""):""; if(n&&!m) return; ln.glosaEmp=n?{qtd:n,motivo:m,por:quem(),em:agora()}:null;
+  b.historico=(b.historico||[]).concat([{em:agora(),por:quem(),papel:"empresa",acao:n?"Glosa da empresa":"Glosa retirada",item:(ln.codigo||"")+" "+String(ln.desc).slice(0,80),qtd:n,motivo:m||""}]); gravar("medBoletins",b); salvar(); mgiMedBolVer(bid); };
+window.mgiMedReapresentar=function(bid,itemId){ var b=achaB(bid), c=acharC(b.contratoId), ln=(b.linhas||[]).find(function(x){ return x.itemId===itemId; }); var g=glosaLinha(b,ln); if(!(g>0)) return;
+  if(!confirm("Criar um lançamento de "+fq(g)+" "+ln.un+" para reapresentar a glosa no próximo boletim?")) return;
+  var l={id:uid("ml"),obraId:b.obraId,contratoId:c.id,itemId:itemId,data:hoje(),qtd:g,memoria:"Reapresentação da glosa do boletim nº "+b.numero+" ("+fq(g)+" "+ln.un+")",calc:{},trechoId:"",frente:"",fotos:[],autor:quem(),criadoEm:agora(),reapresenta:b.id}; gravar("medLanc",l);
+  ln.reapresentado={em:agora(),por:quem(),lanc:l.id}; b.historico=(b.historico||[]).concat([{em:agora(),por:quem(),papel:"empresa",acao:"Glosa reapresentada para o próximo boletim",item:(ln.codigo||"")+" "+String(ln.desc).slice(0,80),qtd:g}]); gravar("medBoletins",b); salvar(); toast("✅ Glosa reapresentada. Ela entra no próximo boletim."); mgiMedBolVer(bid); };
+window.mgiMedBolEnviar=function(bid){ var b=achaB(bid); if(!(b.linhas||[]).length&&!confirm("O boletim está vazio. Enviar assim mesmo?")) return; if(!confirm("Enviar o boletim nº "+b.numero+" à fiscalização? Depois de enviado, os lançamentos não podem mais ser alterados.")) return;
+  b.status="enviado"; b.enviadoEm=agora(); b.enviadoPor=quem(); b.historico=(b.historico||[]).concat([{em:agora(),por:quem(),papel:"empresa",acao:"Enviado à fiscalização"}]); gravar("medBoletins",b); log("Enviou boletim de medição","nº "+b.numero); salvar(); toast("📨 Boletim enviado. A fiscalização com acesso ao app já pode conferir."); mgiMedBolVer(bid); };
+window.mgiMedBolExcluir=function(bid){ var b=achaB(bid); if(!confirm("Excluir o boletim nº "+b.numero+"? Os lançamentos voltam a ficar disponíveis.")) return; vivos(state.medLanc).forEach(function(l){ if(l.boletimId===bid){ delete l.boletimId; gravar("medLanc",l); } }); state.medBoletins=(state.medBoletins||[]).filter(function(x){ return x.id!==bid; }); lapide(bid); salvar(); mgiMedBoletins(); };
+window.mgiMedAprovarExt=function(bid){ var b=achaB(bid); var q=prompt("Registrar a aprovação do contratante (fora do app). Quem aprovou?",""); if(!q) return; b.status="aprovado"; b.aprovadoExt={nome:q,em:agora(),por:quem()}; b.historico=(b.historico||[]).concat([{em:agora(),por:quem(),papel:"empresa",acao:"Aprovação registrada: "+q}]); gravar("medBoletins",b); salvar(); mgiMedBolVer(bid); };
+window.mgiMedResponder=function(bid){ var b=achaB(bid); var t=prompt("Resposta à fiscalização:",""); if(!t||!t.trim()) return; b.comentariosFiscal=(b.comentariosFiscal||[]).concat([{id:uid("cf"),autor:"equipe",nome:quem(),texto:t.trim().slice(0,1500),em:agora()}]); gravar("medBoletins",b); salvar(); mgiMedBolVer(bid); };
+
+// fiscalização (pelo servidor)
+function fnF(){ return firebase.app().functions("southamerica-east1").httpsCallable("fiscalAcao"); }
+async function acaoF(bid,dados,ok){ try{ toast("⏳ Enviando..."); var r=(await fnF()(Object.assign({lista:"medBoletins",id:bid,nome:(window.MGI_USER&&window.MGI_USER.nome)||((window.MGI_FISCAL||{}).nome)||""},dados))).data||{}; if(r.d){ var i=(state.medBoletins||[]).findIndex(function(x){ return x&&x.id===bid; }); if(i>=0) state.medBoletins[i]=r.d; try{ mgiSalvarLocal(); }catch(e){} } toast(ok); mgiMedBolVer(bid); }catch(e){ alert("Não foi possível enviar: "+(e.message||e)); } }
+window.mgiMedFiscItem=function(bid,itemId,dec){ var b=achaB(bid), ln=(b.linhas||[]).find(function(x){ return x.itemId===itemId; }); if(dec==="aprovar") return acaoF(bid,{acao:"medItem",itemId:itemId,decisao:"aprovar"},"👍 Item aprovado.");
+  var q=prompt("Quantidade a glosar ("+ln.un+"), até "+fq(ln.qtdPeriodo)+":",""); if(q===null) return; var n=num(q); if(!(n>0)||n>num(ln.qtdPeriodo)){ alert("Quantidade inválida."); return; } var m=prompt("Motivo da glosa:",""); if(!m||!m.trim()) return; acaoF(bid,{acao:"medItem",itemId:itemId,decisao:"glosar",qtd:n,motivo:m.trim()},"✂️ Glosa registrada. A equipe recebe o aviso."); };
+window.mgiMedFiscAprovar=function(bid){ if(!confirm("Aprovar o boletim? As glosas registradas continuam valendo.")) return; acaoF(bid,{acao:"medAprovar"},"✅ Boletim aprovado."); };
+window.mgiMedFiscComentar=function(bid){ var t=prompt("Comentário da fiscalização:",""); if(!t||!t.trim()) return; acaoF(bid,{acao:"comentar",texto:t.trim()},"💬 Comentário enviado."); };
+window.mgiMedFiscAssinar=function(bid){ var b=achaB(bid); if(typeof mgiPadAssinatura!=="function") return; mgiPadAssinatura("Assinatura da fiscalização · Boletim nº "+b.numero,function(img){ acaoF(bid,{acao:"assinar",img:img},"✍️ Boletim assinado."); }); };
+// não perder decisões da fiscalização quando a equipe edita
+if(typeof window.mgiFundirFiscal==="function"){ var _ff=window.mgiFundirFiscal; window.mgiFundirFiscal=function(dest,src){ var r=false; try{ r=_ff.apply(this,arguments); }catch(e){}
+  try{ if(dest&&src&&(src.fiscalItens||src.aprovadoFiscal)){ var fi=Object.assign({},dest.fiscalItens||{}); Object.keys(src.fiscalItens||{}).forEach(function(k){ var a=fi[k], b=src.fiscalItens[k]; if(!a||String(b.em)>String(a.em)){ fi[k]=b; r=true; } }); dest.fiscalItens=fi;
+    if(src.aprovadoFiscal&&!dest.aprovadoFiscal){ dest.aprovadoFiscal=src.aprovadoFiscal; dest.status="aprovado"; r=true; }
+    var hs={}; (dest.historico||[]).concat(src.historico||[]).forEach(function(h){ if(h) hs[h.em+"|"+h.acao+"|"+(h.item||"")]=h; }); var H=Object.keys(hs).map(function(k){ return hs[k]; }).sort(function(a,b){ return String(a.em).localeCompare(String(b.em)); }); if(H.length!==(dest.historico||[]).length){ dest.historico=H; r=true; } } }catch(e){}
+  return r; }; }
+
+// ───────── PDF e Excel do boletim ─────────
+function cabPDF(t,sub){ return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+E(t)+'</title><style>'+(typeof cssPDF==="function"?cssPDF():"")+' table{font-size:7.6pt;width:100%;border-collapse:collapse} th,td{border:1px solid #cbd5e1;padding:3px 4px;vertical-align:top} th{background:#0f2a3a;color:#fff} td.n{text-align:right;white-space:nowrap} .tot td{font-weight:700;background:#f1f5f9} .crit{color:#475569;font-size:6.8pt} h2{font-size:11pt;margin:5mm 0 2mm} .k{display:flex;gap:4mm;margin:3mm 0} .k div{border:1px solid #cbd5e1;border-radius:3mm;padding:2mm 3mm;flex:1} .k b{display:block;font-size:11pt} .k span{font-size:7.5pt;color:#475569}</style></head><body><h1 style="font-size:15pt;margin:0 0 1mm">'+E(t)+'</h1><p style="color:#475569;font-size:8.5pt;margin:0 0 4mm">'+sub+'</p>'; }
+window.mgiMedBolPDF=function(bid){ var b=achaB(bid), c=acharC(b.contratoId), t=totBol(b,c), temPU=(b.linhas||[]).some(function(l){ return num(l.pu)>0; });
+  var rows=(b.linhas||[]).map(function(ln){ var g=glosaLinha(b,ln), m=medidoLinha(b,ln), ac=num(ln.qtdAnt)+m; return '<tr><td>'+E(ln.codigo||"")+'</td><td>'+E(ln.desc)+(ln.criterio?'<div class="crit">Critério: '+E(ln.criterio)+'</div>':'')+'</td><td>'+E(ln.un)+'</td><td class="n">'+fq(ln.qtdContr)+'</td><td class="n">'+fq(ln.qtdAnt)+'</td><td class="n">'+fq(ln.qtdPeriodo)+'</td><td class="n">'+(g?fq(g):"-")+'</td><td class="n">'+fq(ac)+'</td><td class="n">'+fq(num(ln.qtdContr)-ac)+'</td><td class="n">'+fq(pct(ac,ln.qtdContr),1)+'%</td>'+(temPU?'<td class="n">'+fr(ln.pu)+'</td><td class="n">'+fr(m*num(ln.pu))+'</td>':'')+'</tr>'; }).join("");
+  var gl=[]; (b.linhas||[]).forEach(function(ln){ var ge=ln.glosaEmp, fi=(b.fiscalItens||{})[ln.itemId]; if(ge&&num(ge.qtd)) gl.push('<tr><td>'+E(ln.codigo||"")+'</td><td>Empresa</td><td class="n">'+fq(ge.qtd)+' '+E(ln.un)+'</td><td>'+E(ge.motivo||"")+'</td></tr>'); if(fi&&fi.decisao==="glosar") gl.push('<tr><td>'+E(ln.codigo||"")+'</td><td>Fiscalização · '+E(fi.nome||"")+'</td><td class="n">'+fq(fi.qtd)+' '+E(ln.un)+'</td><td>'+E(fi.motivo||"")+'</td></tr>'); });
+  var mem=(b.linhas||[]).map(function(ln){ return (ln.lancIds||[]).map(function(id){ var l=vivos(state.medLanc).find(function(x){ return x.id===id; }); return l?'<tr><td>'+E(ln.codigo||"")+'</td><td>'+dBR(l.data)+'</td><td>'+E([trechoNome(l.trechoId),l.frente].filter(Boolean).join(" · "))+'</td><td>'+E(l.memoria||"")+'</td><td class="n">'+fq(l.qtd)+' '+E(ln.un)+'</td></tr>':""; }).join(""); }).join("");
+  abrirJanelaPDF(cabPDF("Boletim de medição nº "+b.numero,E(nomeContrato(c))+(c.contratante?" · "+E(c.contratante):"")+(c.numero?" · contrato "+E(c.numero):"")+" · "+E(obraNm(b.obraId))+" · período "+dBR(b.ini)+" a "+dBR(b.fim))+
+   '<div class="k"><div><b>'+fr(t.bruto)+'</b><span>Apresentado no período</span></div><div><b>'+fr(t.glosa)+'</b><span>Glosas</span></div><div><b>'+fr(t.liq)+'</b><span>Líquido do período</span></div><div><b>'+fq(pct(valorMedido(c,b),valorContr(c)),1)+'%</b><span>Acumulado do contrato</span></div></div>'+
+   '<table><tr><th>Item</th><th>Descrição</th><th>Un</th><th>Contratado</th><th>Anterior</th><th>Período</th><th>Glosa</th><th>Acumulado</th><th>Saldo</th><th>%</th>'+(temPU?'<th>P. unit.</th><th>Valor</th>':'')+'</tr>'+rows+(temPU?'<tr class="tot"><td colspan="11">Total líquido do período</td><td class="n">'+fr(t.liq)+'</td></tr>':'')+'</table>'+
+   (gl.length?'<h2>Glosas</h2><table><tr><th>Item</th><th>Por</th><th>Quantidade</th><th>Motivo</th></tr>'+gl.join("")+'</table>':'')+
+   (mem?'<h2>Memória de cálculo</h2><table><tr><th>Item</th><th>Data</th><th>Local</th><th>Memória</th><th>Qtd.</th></tr>'+mem+'</table>':'')+
+   ((b.retidos||[]).length?'<h2>Retidos para o próximo boletim</h2><p style="font-size:8pt">'+b.retidos.length+' lançamento(s) aguardando FVS ou correção de não conformidade.</p>':'')+
+   '<table style="margin-top:12mm"><tr><td style="height:22mm;width:50%;vertical-align:bottom;text-align:center">'+E(b.enviadoPor||b.criadoPor||"")+'<br>Responsável pela medição</td><td style="vertical-align:bottom;text-align:center">'+(b.assinFiscal?'<img src="'+E(b.assinFiscal.img)+'" style="max-height:16mm"><br>':'')+E((b.assinFiscal||b.aprovadoFiscal||{}).nome||"")+'<br>Fiscalização</td></tr></table></body></html>'); };
+function valorMedido(c,ateB){ var m=medidoPorItem(c), v=0; (c.itens||[]).forEach(function(i){ v+=num(m[i.id])*num(i.pu); }); if(ateB&&ateB.status==="rascunho") v+=totBol(ateB,c).liq; return v; }
+window.mgiMedBolXLS=async function(bid){ var b=achaB(bid), c=acharC(b.contratoId); try{ await carregarXLSX(); }catch(e){ alert(e.message); return; }
+  var A=[["Boletim de medição nº "+b.numero],[nomeContrato(c)+(c.contratante?" · "+c.contratante:"")+(c.numero?" · contrato "+c.numero:"")],["Obra: "+obraNm(b.obraId)+" · período "+dBR(b.ini)+" a "+dBR(b.fim)],[],["Item","Descrição","Un","Contratado","Anterior","Período","Glosa","Acumulado","Saldo","%","Preço unitário","Valor do período","Critério de medição"]];
+  (b.linhas||[]).forEach(function(ln){ var g=glosaLinha(b,ln), m=medidoLinha(b,ln), ac=num(ln.qtdAnt)+m; A.push([ln.codigo||"",ln.desc,ln.un,num(ln.qtdContr),num(ln.qtdAnt),num(ln.qtdPeriodo),g,ac,num(ln.qtdContr)-ac,num(ln.qtdContr)?ac/num(ln.qtdContr):0,num(ln.pu),m*num(ln.pu),ln.criterio||""]); });
+  var M=[["Item","Data","Trecho","Frente","Memória","Quantidade","Un","Autor"]]; (b.linhas||[]).forEach(function(ln){ (ln.lancIds||[]).forEach(function(id){ var l=vivos(state.medLanc).find(function(x){ return x.id===id; }); if(l) M.push([ln.codigo||"",dBR(l.data),trechoNome(l.trechoId),l.frente||"",l.memoria||"",num(l.qtd),ln.un,l.autor||""]); }); });
+  var wb=XLSX.utils.book_new(); var ws=XLSX.utils.aoa_to_sheet(A); for(var r=5;r<A.length;r++){ [3,4,5,6,7,8].forEach(function(cI){ var cl=ws[XLSX.utils.encode_cell({r:r,c:cI})]; if(cl) cl.z="#,##0.000"; }); var cp=ws[XLSX.utils.encode_cell({r:r,c:9})]; if(cp) cp.z="0.0%"; [10,11].forEach(function(cI){ var cl=ws[XLSX.utils.encode_cell({r:r,c:cI})]; if(cl) cl.z='"R$" #,##0.00'; }); } ws["!cols"]=[{wch:10},{wch:60},{wch:6},{wch:12},{wch:12},{wch:12},{wch:10},{wch:12},{wch:12},{wch:8},{wch:14},{wch:16},{wch:60}]; XLSX.utils.book_append_sheet(wb,ws,"Boletim"); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(M),"Memória de cálculo");
+  XLSX.writeFile(wb,"Boletim de medicao n"+b.numero+" - "+String(nomeContrato(c)).replace(/[\\/:*?"<>|]/g,"")+".xlsx"); };
+
+// ───────── curva S ─────────
+function meses(a,b){ var out=[]; if(!a||!b) return out; var d=new Date(a.slice(0,7)+"-01T12:00:00"), f=new Date(b.slice(0,7)+"-01T12:00:00"); while(d<=f&&out.length<120){ out.push(d.toISOString().slice(0,7)); d.setMonth(d.getMonth()+1); } return out; }
+function previsto(c){ var M=meses(c.dataIni,c.dataFim||c.dataIni); var P=c.previsto||{}; var tem=M.some(function(m){ return num(P[m])>0; }); return M.map(function(m){ return {m:m,p:tem?num(P[m]):(M.length?100/M.length:0)}; }); }
+function serieCurva(c){ var P=previsto(c); var V=valorContr(c)||1, usaQ=!valorContr(c); var exec={}, med={};
+  var peso=function(itemId,q){ var it=item(c,itemId); if(!it) return 0; return usaQ?(num(it.qtd)?q/num(it.qtd)/((c.itens||[]).length||1)*100:0):q*num(it.pu)/V*100; };
+  lancs(c).forEach(function(l){ var s=stLanc(l,c).st; var m=String(l.data).slice(0,7); exec[m]=(exec[m]||0)+peso(l.itemId,num(l.qtd)); });
+  boletins(c).forEach(function(b){ if(b.status==="rascunho") return; var m=String(b.fim).slice(0,7); (b.linhas||[]).forEach(function(ln){ med[m]=(med[m]||0)+peso(ln.itemId,medidoLinha(b,ln)); }); });
+  var todos=P.map(function(x){ return x.m; }); Object.keys(exec).concat(Object.keys(med)).forEach(function(m){ if(todos.indexOf(m)<0) todos.push(m); }); todos.sort();
+  var ap=0, ae=0, am=0, hojeM=hoje().slice(0,7); return todos.map(function(m){ var p=(P.find(function(x){ return x.m===m; })||{}).p||0; ap+=p; ae+=exec[m]||0; am+=med[m]||0; return {m:m,prev:Math.min(100,ap),exec:m<=hojeM?ae:null,med:m<=hojeM?am:null,pm:p,em:exec[m]||0,mm:med[m]||0}; }); }
+function svgCurva(S,W,H){ W=W||640; H=H||300; var pl=38,pr=12,pt=14,pb=34, n=S.length; if(!n) return ""; var x=function(i){ return pl+(n===1?0:(W-pl-pr)*i/(n-1)); }, y=function(v){ return pt+(H-pt-pb)*(1-Math.min(110,v)/110); };
+  var path=function(k,cor,dash){ var d=""; S.forEach(function(s,i){ if(s[k]==null) return; d+=(d?"L":"M")+x(i).toFixed(1)+" "+y(s[k]).toFixed(1); }); return d?'<path d="'+d+'" fill="none" stroke="'+cor+'" stroke-width="2.5"'+(dash?' stroke-dasharray="5 4"':'')+'/>':""; };
+  var g=""; [0,25,50,75,100].forEach(function(v){ g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e2e8f0"/><text x="'+(pl-5)+'" y="'+(y(v)+3)+'" font-size="9" text-anchor="end" fill="#64748b">'+v+'%</text>'; });
+  var step=Math.max(1,Math.ceil(n/10)); S.forEach(function(s,i){ if(i%step===0||i===n-1) g+='<text x="'+x(i)+'" y="'+(H-pb+14)+'" font-size="9" text-anchor="middle" fill="#64748b">'+mesNome(s.m)+'</text>'; });
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border-radius:10px">'+g+path("prev","#94a3b8",true)+path("exec","#107DE0")+path("med","#0A9E6C")+'<g font-size="10"><rect x="'+pl+'" y="'+(H-12)+'" width="10" height="3" fill="#94a3b8"/><text x="'+(pl+14)+'" y="'+(H-8)+'" fill="#334155">Previsto</text><rect x="'+(pl+80)+'" y="'+(H-12)+'" width="10" height="3" fill="#107DE0"/><text x="'+(pl+94)+'" y="'+(H-8)+'" fill="#334155">Executado (lançado)</text><rect x="'+(pl+215)+'" y="'+(H-12)+'" width="10" height="3" fill="#0A9E6C"/><text x="'+(pl+229)+'" y="'+(H-8)+'" fill="#334155">Medido</text></g></svg>'; }
+window.mgiMedCurva=function(){ var c=contrato(); if(!c) return; var S=serieCurva(c); var u=S.filter(function(s){ return s.exec!=null; }).pop()||{};
+  modal('<h3>📈 Curva S</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+(valorContr(c)?"por valor":"por quantidade (sem preços na planilha)")+'</p>'+
+   (c.dataIni&&c.dataFim?'':'<div class="md-aviso">Informe início e término do contrato em "Contrato e regras" para traçar o previsto.</div>')+
+   '<div class="md-kpi"><div><b>'+fq(u.prev||0,1)+'%</b><span>previsto até hoje</span></div><div><b>'+fq(u.exec||0,1)+'%</b><span>executado</span></div><div class="ok"><b>'+fq(u.med||0,1)+'%</b><span>medido</span></div></div>'+
+   '<div class="md-curva">'+svgCurva(S,380,240)+'</div>'+
+   '<div class="md-tab"><table><tr><th>Mês</th><th>Previsto</th><th>Acum.</th><th>Executado</th><th>Acum.</th><th>Medido</th><th>Acum.</th></tr>'+S.map(function(s){ return '<tr><td>'+mesNome(s.m)+'</td><td class="n">'+fq(s.pm,1)+'%</td><td class="n">'+fq(s.prev,1)+'%</td><td class="n">'+fq(s.em,1)+'%</td><td class="n">'+(s.exec==null?"-":fq(s.exec,1)+"%")+'</td><td class="n">'+fq(s.mm,1)+'%</td><td class="n">'+(s.med==null?"-":fq(s.med,1)+"%")+'</td></tr>'; }).join("")+'</table></div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(ro()?'':'<button class="ac5-save" onclick="mgiMedPrevisto()">Editar previsto</button>')+'</div>'); };
+window.mgiMedPrevisto=function(){ var c=contrato(); var P=previsto(c);
+  modal('<h3>Previsto por mês</h3><p class="md-sub">% do contrato previsto em cada mês (do cronograma). Em branco, o app distribui por igual.</p>'+(P.length?'<div class="md-prev">'+P.map(function(x){ return '<label>'+mesNome(x.m)+'<input class="mp-p" data-m="'+x.m+'" inputmode="decimal" value="'+(num((c.previsto||{})[x.m])?fq((c.previsto||{})[x.m],2):"")+'"></label>'; }).join("")+'</div>':'<p class="pi-nada">Informe início e término do contrato primeiro.</p>')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedCurva()">Voltar</button><button class="ac5-save" onclick="mgiMedPrevOk()">Salvar</button></div>'); };
+window.mgiMedPrevOk=function(){ var c=contrato(); var P={}, s=0; [].slice.call(document.querySelectorAll(".mp-p")).forEach(function(i){ var v=num(i.value); if(v>0){ P[i.dataset.m]=v; s+=v; } }); if(s&&Math.abs(s-100)>0.5&&!confirm("A soma está em "+fq(s,1)+"% (deveria ser 100%). Salvar assim mesmo?")) return; c.previsto=P; gravar("medContratos",c); salvar(); mgiMedCurva(); };
+
+// ───────── mapa da medição ─────────
+var MAPA=null, SM={medido:["Medido","#7c3aed"],apto:["Apto a medir","#0A9E6C"],retido:["Retido / falta FVS","#DC2626"],parcial:["Em boletim","#475569"],sem:["Sem lançamento","#94a3b8"]};
+function sitTrecho(c,t){ var L=lancs(c).filter(function(l){ return l.trechoId===t.id; }); if(!L.length) return "sem"; var s=L.map(function(l){ return stLanc(l,c).st; }); if(s.some(function(x){ return x==="retido"||x==="semfvs"; })) return "retido"; if(s.some(function(x){ return x==="apto"||x==="livre"; })) return "apto"; if(s.some(function(x){ return x==="boletim"; })) return "parcial"; return "medido"; }
+window.mgiMedMapa=async function(){ var c=contrato(); if(!c) return; var T=trechosObra(); var cont={}; T.forEach(function(t){ var s=sitTrecho(c,t); cont[s]=(cont[s]||0)+1; });
+  modal('<h3>🗺️ Mapa da medição</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+T.length+' trechos</p><div class="mp-leg">'+Object.keys(SM).map(function(k){ return '<button><i style="background:'+SM[k][1]+'"></i>'+SM[k][0]+' <b>'+(cont[k]||0)+'</b></button>'; }).join("")+'</div><div id="md-mapa" class="md-mapa"></div>'+
+   '<div class="rg-lista">'+T.map(function(t){ var s=sitTrecho(c,t); var q=lancs(c).filter(function(l){ return l.trechoId===t.id; }); return '<div class="rg-it" style="border-left-color:'+SM[s][1]+'"><div class="rg-tx"><span class="rg-tp" style="color:'+SM[s][1]+'">'+SM[s][0]+'</span><b>'+E(trechoNome(t.id))+'</b><span>'+q.length+' lançamento(s)'+(t.extensao?' · '+E(t.extensao)+' m':'')+'</span></div></div>'; }).join("")+(T.length?'':'<p class="pi-nada">Cadastre os trechos no Mapa da obra para ver a medição por trecho.</p>')+'</div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button></div>');
+  var el=document.getElementById("md-mapa"); var cc=T.filter(function(t){ return t.ini||t.fim; }); if(!cc.length){ el.innerHTML='<div class="mp-vazio">Os trechos ainda não têm coordenadas.</div>'; return; }
+  try{ await carregarLeaflet(); }catch(e){ el.innerHTML='<div class="mp-vazio">Sem internet para carregar o mapa.</div>'; return; }
+  if(MAPA){ try{ MAPA.remove(); }catch(e){} } MAPA=L.map(el); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:20,attribution:"© OpenStreetMap"}).addTo(MAPA); var pts=[];
+  cc.forEach(function(t){ var s=sitTrecho(c,t), a=t.ini?[t.ini.lat,t.ini.lng]:null, b=t.fim?[t.fim.lat,t.fim.lng]:null; if(a) pts.push(a); if(b) pts.push(b); if(a&&b) L.polyline([a,b],{color:SM[s][1],weight:7,opacity:.9}).addTo(MAPA).bindPopup("<b>"+E(trechoNome(t.id))+"</b><br>"+SM[s][0]); });
+  if(pts.length) MAPA.fitBounds(pts,{padding:[30,30],maxZoom:18}); setTimeout(function(){ MAPA.invalidateSize(); },200); };
+
+// ───────── relatório do mês ─────────
+window.mgiMedRelMes=function(mes){ var c=contrato(); if(!c) return; mes=mes||hoje().slice(0,7);
+  if(!document.getElementById("rm-mes")||arguments.length===0){ modal('<h3>📄 Relatório físico-financeiro do mês</h3><label>Mês<input type="month" id="rm-mes" value="'+mes+'"></label><p class="md-dica">Executado no mês por item, medido, acumulado, retidos por NC e curva S. Serve de anexo ao relatório mensal da qualidade.</p><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-save" onclick="mgiMedRelMesOk()">Gerar PDF</button></div>'); return; } };
+window.mgiMedRelMesOk=function(){ var c=contrato(), mes=(document.getElementById("rm-mes")||{}).value||hoje().slice(0,7); var fimMes=mes+"-31";
+  var L=lancs(c), mm=L.filter(function(l){ return String(l.data).slice(0,7)===mes; }), ate=L.filter(function(l){ return String(l.data).slice(0,7)<=mes; });
+  var med={}; boletins(c).forEach(function(b){ if(b.status==="rascunho"||String(b.fim)>fimMes) return; (b.linhas||[]).forEach(function(ln){ med[ln.itemId]=(med[ln.itemId]||0)+medidoLinha(b,ln); }); });
+  var rows="", vm=0, va=0, vmed=0;
+  (c.itens||[]).forEach(function(i){ var qm=mm.filter(function(l){ return l.itemId===i.id; }).reduce(function(a,l){ return a+num(l.qtd); },0), qa=ate.filter(function(l){ return l.itemId===i.id; }).reduce(function(a,l){ return a+num(l.qtd); },0); if(!qm&&!qa&&!med[i.id]) return; vm+=qm*num(i.pu); va+=qa*num(i.pu); vmed+=num(med[i.id])*num(i.pu);
+    rows+='<tr><td>'+E(i.codigo||"")+'</td><td>'+E(i.desc)+'</td><td>'+E(i.un)+'</td><td class="n">'+fq(i.qtd)+'</td><td class="n">'+fq(qm)+'</td><td class="n">'+fq(qa)+'</td><td class="n">'+fq(pct(qa,num(i.qtd)),1)+'%</td><td class="n">'+fq(med[i.id]||0)+'</td></tr>'; });
+  var ret=mm.filter(function(l){ var s=stLanc(l,c).st; return s==="retido"||s==="semfvs"; }); var S=serieCurva(c).filter(function(s){ return s.m<=mes; });
+  abrirJanelaPDF(cabPDF("Relatório físico-financeiro · "+mesNome(mes),E(nomeContrato(c))+" · "+E(obraNm(c.obraId))+" · emitido em "+new Date().toLocaleDateString("pt-BR"))+
+   '<div class="k"><div><b>'+fr(vm)+'</b><span>Executado no mês</span></div><div><b>'+fr(va)+'</b><span>Executado acumulado · '+fq(pct(va,valorContr(c)),1)+'%</span></div><div><b>'+fr(vmed)+'</b><span>Medido acumulado · '+fq(pct(vmed,valorContr(c)),1)+'%</span></div><div><b>'+ret.length+'</b><span>Lançamentos retidos no mês</span></div></div>'+
+   '<table><tr><th>Item</th><th>Descrição</th><th>Un</th><th>Contratado</th><th>No mês</th><th>Acumulado</th><th>%</th><th>Medido</th></tr>'+(rows||'<tr><td colspan="8">Sem execução lançada.</td></tr>')+'</table>'+
+   (S.length?'<h2>Curva S</h2><div style="width:170mm">'+svgCurva(serieCurva(c),640,260)+'</div>':'')+
+   (ret.length?'<h2>Retidos por qualidade</h2><table><tr><th>Data</th><th>Item</th><th>Local</th><th>Qtd.</th><th>Motivo</th></tr>'+ret.map(function(l){ var it=item(c,l.itemId)||{}; return '<tr><td>'+dBR(l.data)+'</td><td>'+E((it.codigo||"")+" "+String(it.desc||"").slice(0,60))+'</td><td>'+E([trechoNome(l.trechoId),l.frente].filter(Boolean).join(" · "))+'</td><td class="n">'+fq(l.qtd)+' '+E(it.un||"")+'</td><td>'+E(stLanc(l,c).txt)+'</td></tr>'; }).join("")+'</table>':'')+'</body></html>'); };
+
+// ───────── configuração do contrato ─────────
+window.mgiMedConfig=function(){ var c=contrato(); if(!c||ro()) return; var R=regras(c);
+  modal('<h3>⚙️ Contrato e regras</h3>'+
+   '<label>Nome<input id="cf-nome" value="'+E(c.nome)+'"></label>'+(c.tipo==="sub"?'<label>Subempreiteiro<input id="cf-sub" value="'+E(c.subNome)+'"></label>':'')+
+   '<div class="fm-g2"><label>Contratante<input id="cf-cont" value="'+E(c.contratante)+'"></label><label>Nº do contrato<input id="cf-num" value="'+E(c.numero)+'"></label></div>'+
+   '<div class="fm-g2"><label>Início<input type="date" id="cf-ini" value="'+E(c.dataIni)+'"></label><label>Término<input type="date" id="cf-fim" value="'+E(c.dataFim)+'"></label></div>'+
+   '<div class="pet-s"><b>Regras de medição</b>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-trava"'+(R.trava?" checked":"")+'> Trava da qualidade: só mede com FVS conforme; NC aberta retém</label>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-bloq"'+(R.bloquearAcima?" checked":"")+'> Bloquear lançamento acima da quantidade contratada</label>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-foto"'+(R.exigeFoto?" checked":"")+'> Exigir foto em todos os lançamentos</label>'+
+    '<label>Avisar quando o item chegar a (%)<input id="cf-al" inputmode="decimal" value="'+fq(R.alertaPct)+'"></label></div>'+
+   '<div class="md-grid md-g2"><button onclick="mgiMedImportar()">📥 Planilha</button><button onclick="mgiMedCriterios()">📐 Critérios</button></div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-cancel" onclick="mgiMedContratoExcluir()">Excluir contrato</button><button class="ac5-save" onclick="mgiMedConfigOk()">Salvar</button></div>'); };
+window.mgiMedConfigOk=function(){ var c=contrato(); var g=function(i){ return (document.getElementById(i)||{}).value; }, ck=function(i){ return !!(document.getElementById(i)||{}).checked; };
+  c.nome=(g("cf-nome")||c.nome).trim(); if(g("cf-sub")!==undefined) c.subNome=g("cf-sub").trim(); c.contratante=(g("cf-cont")||"").trim(); c.numero=(g("cf-num")||"").trim(); c.dataIni=g("cf-ini")||""; c.dataFim=g("cf-fim")||"";
+  c.regras={trava:ck("cf-trava"),bloquearAcima:ck("cf-bloq"),exigeFoto:ck("cf-foto"),alertaPct:Math.min(100,Math.max(1,num(g("cf-al"))||90))}; gravar("medContratos",c); log("Alterou contrato de medição",c.nome); salvar(); toast("✅ Contrato salvo."); mgiMedicao(); };
+window.mgiMedContratoExcluir=function(){ var c=contrato(); if(lancs(c).length||boletins(c).length){ alert("Este contrato tem lançamentos ou boletins. Exclua-os antes."); return; } if(!confirm("Excluir o contrato \""+c.nome+"\"?")) return; state.medContratos=(state.medContratos||[]).filter(function(x){ return x.id!==c.id; }); lapide(c.id); CUR=null; salvar(); mgiMedicao(); };
+
+// ───────── botão no Início e no menu de Relatórios ─────────
+function botaoInicio(){ var s=document.querySelector(".pi-atalho2"); if(!s||s.querySelector(".md-btn")) return; var b=document.createElement("button"); b.className="md-btn"; b.innerHTML="📏 Medição"; b.onclick=function(){ mgiMedicao(); }; var ref=[].slice.call(s.querySelectorAll("button")).find(function(x){ return /Materiais/.test(x.textContent); }); if(ref&&ref.nextSibling) s.insertBefore(b,ref.nextSibling); else s.appendChild(b); }
+setTimeout(function(){ var o=window.renderInicio; if(typeof o==="function"&&!o._md){ var g=function(){ var r=o.apply(this,arguments); try{ botaoInicio(); }catch(e){} return r; }; g._md=1; window.renderInicio=g; try{ renderInicio=g; }catch(e){} } try{ botaoInicio(); }catch(e){}
+  var rm=window.mgiRelatoriosMenu; if(typeof rm==="function"&&!rm._md){ var h=function(){ var r=rm.apply(this,arguments); try{ var box=document.querySelector("#ficha-modal .fm-box"); if(box&&!box.querySelector(".md-rel")&&contratos().length){ var d=document.createElement("div"); d.className="md-grid md-rel"; d.innerHTML='<button onclick="mgiMedRelMes()">📏 Medição do mês<small>físico-financeiro e curva S</small></button>'; var ac=box.querySelector(".ac5-acoes"); if(ac) box.insertBefore(d,ac); else box.appendChild(d); } }catch(e){} return r; }; h._md=1; window.mgiRelatoriosMenu=h; } },120);
+})();
+</script>
+<style>
+.md-box{max-width:640px}
+.md-sub{margin:0 0 6px;color:var(--muted);font-size:.8rem}
+.md-vazio{border:1px dashed var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;margin:8px 0;font-size:.86rem}.md-vazio span{color:var(--muted);font-size:.8rem}
+.md-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.md-chips button{border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:999px;padding:6px 11px;font:700 .76rem Barlow,sans-serif;cursor:pointer}.md-chips button.on{background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff;border-color:transparent}
+.md-cab{display:flex;flex-direction:column;gap:2px;margin:6px 0}.md-cab b{font-size:.95rem}.md-cab span{font-size:.76rem;color:var(--muted)}
+.md-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:8px 0}.md-kpi>div{border:1px solid var(--border2);background:var(--bg2);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column}.md-kpi b{font-size:.98rem}.md-kpi span{font-size:.7rem;color:var(--muted)}.md-kpi .ok b{color:var(--green)}.md-kpi .ret b{color:var(--red)}
+.md-bar,.md-mini{height:9px;border-radius:99px;background:var(--bg2);border:1px solid var(--border2);display:flex;overflow:hidden;margin:4px 0}.md-bar i,.md-mini i{display:block;height:100%;background:#7c3aed}.md-bar i.ap,.md-mini i.ap{background:#14CE8D}.md-mini{height:6px;margin:3px 0}
+.md-alerta{border:1px solid #f59e0b;background:rgba(245,158,11,.1);border-radius:12px;padding:8px 10px;font-size:.78rem;margin:6px 0;line-height:1.45}
+.md-aviso{border:1px solid #107DE0;background:rgba(16,125,224,.08);border-radius:12px;padding:8px 10px;font-size:.8rem;margin:6px 0}
+.md-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}.md-grid.md-g2{grid-template-columns:1fr 1fr}.md-grid button{border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:14px;padding:11px 10px;font:700 .86rem Barlow,sans-serif;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}.md-grid button small{font:500 .7rem Barlow,sans-serif;color:var(--muted)}
+.md-grid button:only-child{grid-column:1/-1}.md-g2 .md-pri{grid-column:auto!important}.md-grid .md-pri{background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff;border:0;grid-column:1/-1}.md-grid .md-pri small{color:rgba(255,255,255,.85)}
+.md-dica{font-size:.76rem;color:var(--muted);margin:6px 0}
+.md-tab{overflow:auto;max-height:46vh;border:1px solid var(--border2);border-radius:10px;margin:6px 0}.md-tab table{width:100%;border-collapse:collapse;font-size:.74rem}.md-tab th{position:sticky;top:0;background:var(--bg2);text-align:left;padding:5px}.md-tab td{border-top:1px solid var(--border2);padding:5px;vertical-align:top}.md-tab td.n{text-align:right;white-space:nowrap}.md-tab td i{display:block;color:var(--muted);font-size:.68rem}
+.md-grp{font:800 .74rem Barlow,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:8px 2px 0}
+.md-it em{color:#D97706;font-style:normal}
+.md-svc{display:flex;flex-direction:column;gap:4px;margin:4px 0}.md-svc label{display:flex!important;flex-direction:row!important;gap:8px;align-items:center;justify-content:flex-start;text-align:left!important;font:500 .8rem Barlow,sans-serif!important;margin:0!important}.md-svc label input{width:auto!important;margin:0!important;flex:none}.md-svc label.sug{color:var(--muted)}
+.md-ck{display:flex!important;flex-direction:row!important;gap:8px;align-items:flex-start;text-align:left!important;font:500 .82rem Barlow,sans-serif!important;margin:6px 0!important}.md-ck input{width:auto!important;margin:2px 0 0!important;flex:none}
+.fm-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.md-crit{border-left:4px solid #107DE0;background:rgba(16,125,224,.07);border-radius:10px;padding:8px 10px;margin:6px 0;display:flex;flex-direction:column;gap:3px;font-size:.8rem}.md-crit i{font-size:.74rem;color:var(--muted)}
+.md-calc{border:1px solid var(--border2);border-radius:12px;padding:8px 10px;margin:6px 0}.md-calc>b{font-size:.8rem}
+.md-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.md-sug button{border:1px dashed #14CE8D;background:transparent;color:var(--text);border-radius:999px;padding:5px 10px;font:600 .74rem Barlow,sans-serif;cursor:pointer}
+.md-fotos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.md-fotos span{position:relative}.md-fotos img{width:74px;height:74px;object-fit:cover;border-radius:8px;border:1px solid var(--border2)}.md-fotos span button{position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:22px;height:22px;background:var(--red);color:#fff;cursor:pointer}.md-addf{width:74px;height:74px;border:1px dashed var(--border);border-radius:8px;background:var(--bg2);font-size:1.4rem;cursor:pointer}
+.md-st{display:flex;align-items:center;gap:8px;border:1px solid var(--border2);border-radius:10px;padding:7px 10px;font-size:.8rem;margin:6px 0;flex-wrap:wrap}.md-st i{width:10px;height:10px;border-radius:50%;display:inline-block}.md-st span{color:var(--muted);font-size:.76rem;flex-basis:100%}
+.md-bts{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.md-bts button{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:5px 10px;font:700 .72rem Barlow,sans-serif;cursor:pointer}
+.md-gl{color:var(--red)!important;font-weight:600}.md-okf{color:var(--green)!important;font-weight:600}
+.md-ret{border:1px solid rgba(220,38,38,.35);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:.78rem;margin:8px 0}
+.md-ass{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:.78rem}.md-ass img{height:44px;background:#fff;border-radius:6px;border:1px solid var(--border2)}
+.md-com{display:flex;flex-direction:column;gap:6px;margin:8px 0}.md-com>div{border-radius:10px;padding:7px 9px;font-size:.8rem;display:flex;flex-direction:column;gap:2px}.md-com .f{background:rgba(16,125,224,.08)}.md-com .e{background:rgba(20,206,141,.1);margin-left:18px}.md-com i{font-size:.7rem;color:var(--muted)}
+.md-hist{margin:8px 0;font-size:.76rem}.md-hist span{display:block;color:var(--muted);padding:2px 0}
+.md-curva{margin:8px 0}
+.md-prev{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.md-mapa{height:300px;border-radius:12px;overflow:hidden;margin:6px 0;border:1px solid var(--border2)}
+.md-rel button{grid-column:1/-1}
+</style>
+</head><body><h1 style="font-size:15pt;margin:0 0 1mm">'+E(t)+'</h1><p style="color:#475569;font-size:8.5pt;margin:0 0 4mm">'+sub+'</p>'; }
+window.mgiMedBolPDF=function(bid){ var b=achaB(bid), c=acharC(b.contratoId), t=totBol(b,c), temPU=(b.linhas||[]).some(function(l){ return num(l.pu)>0; });
+  var rows=(b.linhas||[]).map(function(ln){ var g=glosaLinha(b,ln), m=medidoLinha(b,ln), ac=num(ln.qtdAnt)+m; return '<tr><td>'+E(ln.codigo||"")+'</td><td>'+E(ln.desc)+(ln.criterio?'<div class="crit">Critério: '+E(ln.criterio)+'</div>':'')+'</td><td>'+E(ln.un)+'</td><td class="n">'+fq(ln.qtdContr)+'</td><td class="n">'+fq(ln.qtdAnt)+'</td><td class="n">'+fq(ln.qtdPeriodo)+'</td><td class="n">'+(g?fq(g):"-")+'</td><td class="n">'+fq(ac)+'</td><td class="n">'+fq(num(ln.qtdContr)-ac)+'</td><td class="n">'+fq(pct(ac,ln.qtdContr),1)+'%</td>'+(temPU?'<td class="n">'+fr(ln.pu)+'</td><td class="n">'+fr(m*num(ln.pu))+'</td>':'')+'</tr>'; }).join("");
+  var gl=[]; (b.linhas||[]).forEach(function(ln){ var ge=ln.glosaEmp, fi=(b.fiscalItens||{})[ln.itemId]; if(ge&&num(ge.qtd)) gl.push('<tr><td>'+E(ln.codigo||"")+'</td><td>Empresa</td><td class="n">'+fq(ge.qtd)+' '+E(ln.un)+'</td><td>'+E(ge.motivo||"")+'</td></tr>'); if(fi&&fi.decisao==="glosar") gl.push('<tr><td>'+E(ln.codigo||"")+'</td><td>Fiscalização · '+E(fi.nome||"")+'</td><td class="n">'+fq(fi.qtd)+' '+E(ln.un)+'</td><td>'+E(fi.motivo||"")+'</td></tr>'); });
+  var mem=(b.linhas||[]).map(function(ln){ return (ln.lancIds||[]).map(function(id){ var l=vivos(state.medLanc).find(function(x){ return x.id===id; }); return l?'<tr><td>'+E(ln.codigo||"")+'</td><td>'+dBR(l.data)+'</td><td>'+E([trechoNome(l.trechoId),l.frente].filter(Boolean).join(" · "))+'</td><td>'+E(l.memoria||"")+'</td><td class="n">'+fq(l.qtd)+' '+E(ln.un)+'</td></tr>':""; }).join(""); }).join("");
+  abrirJanelaPDF(cabPDF("Boletim de medição nº "+b.numero,E(nomeContrato(c))+(c.contratante?" · "+E(c.contratante):"")+(c.numero?" · contrato "+E(c.numero):"")+" · "+E(obraNm(b.obraId))+" · período "+dBR(b.ini)+" a "+dBR(b.fim))+
+   '<div class="k"><div><b>'+fr(t.bruto)+'</b><span>Apresentado no período</span></div><div><b>'+fr(t.glosa)+'</b><span>Glosas</span></div><div><b>'+fr(t.liq)+'</b><span>Líquido do período</span></div><div><b>'+fq(pct(valorMedido(c,b),valorContr(c)),1)+'%</b><span>Acumulado do contrato</span></div></div>'+
+   '<table><tr><th>Item</th><th>Descrição</th><th>Un</th><th>Contratado</th><th>Anterior</th><th>Período</th><th>Glosa</th><th>Acumulado</th><th>Saldo</th><th>%</th>'+(temPU?'<th>P. unit.</th><th>Valor</th>':'')+'</tr>'+rows+(temPU?'<tr class="tot"><td colspan="11">Total líquido do período</td><td class="n">'+fr(t.liq)+'</td></tr>':'')+'</table>'+
+   (gl.length?'<h2>Glosas</h2><table><tr><th>Item</th><th>Por</th><th>Quantidade</th><th>Motivo</th></tr>'+gl.join("")+'</table>':'')+
+   (mem?'<h2>Memória de cálculo</h2><table><tr><th>Item</th><th>Data</th><th>Local</th><th>Memória</th><th>Qtd.</th></tr>'+mem+'</table>':'')+
+   ((b.retidos||[]).length?'<h2>Retidos para o próximo boletim</h2><p style="font-size:8pt">'+b.retidos.length+' lançamento(s) aguardando FVS ou correção de não conformidade.</p>':'')+
+   '<table style="margin-top:12mm"><tr><td style="height:22mm;width:50%;vertical-align:bottom;text-align:center">'+E(b.enviadoPor||b.criadoPor||"")+'<br>Responsável pela medição</td><td style="vertical-align:bottom;text-align:center">'+(b.assinFiscal?'<img src="'+E(b.assinFiscal.img)+'" style="max-height:16mm"><br>':'')+E((b.assinFiscal||b.aprovadoFiscal||{}).nome||"")+'<br>Fiscalização</td></tr></table></body></html>'); };
+function valorMedido(c,ateB){ var m=medidoPorItem(c), v=0; (c.itens||[]).forEach(function(i){ v+=num(m[i.id])*num(i.pu); }); if(ateB&&ateB.status==="rascunho") v+=totBol(ateB,c).liq; return v; }
+window.mgiMedBolXLS=async function(bid){ var b=achaB(bid), c=acharC(b.contratoId); try{ await carregarXLSX(); }catch(e){ alert(e.message); return; }
+  var A=[["Boletim de medição nº "+b.numero],[nomeContrato(c)+(c.contratante?" · "+c.contratante:"")+(c.numero?" · contrato "+c.numero:"")],["Obra: "+obraNm(b.obraId)+" · período "+dBR(b.ini)+" a "+dBR(b.fim)],[],["Item","Descrição","Un","Contratado","Anterior","Período","Glosa","Acumulado","Saldo","%","Preço unitário","Valor do período","Critério de medição"]];
+  (b.linhas||[]).forEach(function(ln){ var g=glosaLinha(b,ln), m=medidoLinha(b,ln), ac=num(ln.qtdAnt)+m; A.push([ln.codigo||"",ln.desc,ln.un,num(ln.qtdContr),num(ln.qtdAnt),num(ln.qtdPeriodo),g,ac,num(ln.qtdContr)-ac,num(ln.qtdContr)?ac/num(ln.qtdContr):0,num(ln.pu),m*num(ln.pu),ln.criterio||""]); });
+  var M=[["Item","Data","Trecho","Frente","Memória","Quantidade","Un","Autor"]]; (b.linhas||[]).forEach(function(ln){ (ln.lancIds||[]).forEach(function(id){ var l=vivos(state.medLanc).find(function(x){ return x.id===id; }); if(l) M.push([ln.codigo||"",dBR(l.data),trechoNome(l.trechoId),l.frente||"",l.memoria||"",num(l.qtd),ln.un,l.autor||""]); }); });
+  var wb=XLSX.utils.book_new(); var ws=XLSX.utils.aoa_to_sheet(A); for(var r=5;r<A.length;r++){ [3,4,5,6,7,8].forEach(function(cI){ var cl=ws[XLSX.utils.encode_cell({r:r,c:cI})]; if(cl) cl.z="#,##0.000"; }); var cp=ws[XLSX.utils.encode_cell({r:r,c:9})]; if(cp) cp.z="0.0%"; [10,11].forEach(function(cI){ var cl=ws[XLSX.utils.encode_cell({r:r,c:cI})]; if(cl) cl.z='"R$" #,##0.00'; }); } ws["!cols"]=[{wch:10},{wch:60},{wch:6},{wch:12},{wch:12},{wch:12},{wch:10},{wch:12},{wch:12},{wch:8},{wch:14},{wch:16},{wch:60}]; XLSX.utils.book_append_sheet(wb,ws,"Boletim"); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(M),"Memória de cálculo");
+  XLSX.writeFile(wb,"Boletim de medicao n"+b.numero+" - "+String(nomeContrato(c)).replace(/[\\/:*?"<>|]/g,"")+".xlsx"); };
+
+// ───────── curva S ─────────
+function meses(a,b){ var out=[]; if(!a||!b) return out; var d=new Date(a.slice(0,7)+"-01T12:00:00"), f=new Date(b.slice(0,7)+"-01T12:00:00"); while(d<=f&&out.length<120){ out.push(d.toISOString().slice(0,7)); d.setMonth(d.getMonth()+1); } return out; }
+function previsto(c){ var M=meses(c.dataIni,c.dataFim||c.dataIni); var P=c.previsto||{}; var tem=M.some(function(m){ return num(P[m])>0; }); return M.map(function(m){ return {m:m,p:tem?num(P[m]):(M.length?100/M.length:0)}; }); }
+function serieCurva(c){ var P=previsto(c); var V=valorContr(c)||1, usaQ=!valorContr(c); var exec={}, med={};
+  var peso=function(itemId,q){ var it=item(c,itemId); if(!it) return 0; return usaQ?(num(it.qtd)?q/num(it.qtd)/((c.itens||[]).length||1)*100:0):q*num(it.pu)/V*100; };
+  lancs(c).forEach(function(l){ var s=stLanc(l,c).st; var m=String(l.data).slice(0,7); exec[m]=(exec[m]||0)+peso(l.itemId,num(l.qtd)); });
+  boletins(c).forEach(function(b){ if(b.status==="rascunho") return; var m=String(b.fim).slice(0,7); (b.linhas||[]).forEach(function(ln){ med[m]=(med[m]||0)+peso(ln.itemId,medidoLinha(b,ln)); }); });
+  var todos=P.map(function(x){ return x.m; }); Object.keys(exec).concat(Object.keys(med)).forEach(function(m){ if(todos.indexOf(m)<0) todos.push(m); }); todos.sort();
+  var ap=0, ae=0, am=0, hojeM=hoje().slice(0,7); return todos.map(function(m){ var p=(P.find(function(x){ return x.m===m; })||{}).p||0; ap+=p; ae+=exec[m]||0; am+=med[m]||0; return {m:m,prev:Math.min(100,ap),exec:m<=hojeM?ae:null,med:m<=hojeM?am:null,pm:p,em:exec[m]||0,mm:med[m]||0}; }); }
+function svgCurva(S,W,H){ W=W||640; H=H||300; var pl=38,pr=12,pt=14,pb=34, n=S.length; if(!n) return ""; var x=function(i){ return pl+(n===1?0:(W-pl-pr)*i/(n-1)); }, y=function(v){ return pt+(H-pt-pb)*(1-Math.min(110,v)/110); };
+  var path=function(k,cor,dash){ var d=""; S.forEach(function(s,i){ if(s[k]==null) return; d+=(d?"L":"M")+x(i).toFixed(1)+" "+y(s[k]).toFixed(1); }); return d?'<path d="'+d+'" fill="none" stroke="'+cor+'" stroke-width="2.5"'+(dash?' stroke-dasharray="5 4"':'')+'/>':""; };
+  var g=""; [0,25,50,75,100].forEach(function(v){ g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e2e8f0"/><text x="'+(pl-5)+'" y="'+(y(v)+3)+'" font-size="9" text-anchor="end" fill="#64748b">'+v+'%</text>'; });
+  var step=Math.max(1,Math.ceil(n/10)); S.forEach(function(s,i){ if(i%step===0||i===n-1) g+='<text x="'+x(i)+'" y="'+(H-pb+14)+'" font-size="9" text-anchor="middle" fill="#64748b">'+mesNome(s.m)+'</text>'; });
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border-radius:10px">'+g+path("prev","#94a3b8",true)+path("exec","#107DE0")+path("med","#0A9E6C")+'<g font-size="10"><rect x="'+pl+'" y="'+(H-12)+'" width="10" height="3" fill="#94a3b8"/><text x="'+(pl+14)+'" y="'+(H-8)+'" fill="#334155">Previsto</text><rect x="'+(pl+80)+'" y="'+(H-12)+'" width="10" height="3" fill="#107DE0"/><text x="'+(pl+94)+'" y="'+(H-8)+'" fill="#334155">Executado (lançado)</text><rect x="'+(pl+215)+'" y="'+(H-12)+'" width="10" height="3" fill="#0A9E6C"/><text x="'+(pl+229)+'" y="'+(H-8)+'" fill="#334155">Medido</text></g></svg>'; }
+window.mgiMedCurva=function(){ var c=contrato(); if(!c) return; var S=serieCurva(c); var u=S.filter(function(s){ return s.exec!=null; }).pop()||{};
+  modal('<h3>📈 Curva S</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+(valorContr(c)?"por valor":"por quantidade (sem preços na planilha)")+'</p>'+
+   (c.dataIni&&c.dataFim?'':'<div class="md-aviso">Informe início e término do contrato em "Contrato e regras" para traçar o previsto.</div>')+
+   '<div class="md-kpi"><div><b>'+fq(u.prev||0,1)+'%</b><span>previsto até hoje</span></div><div><b>'+fq(u.exec||0,1)+'%</b><span>executado</span></div><div class="ok"><b>'+fq(u.med||0,1)+'%</b><span>medido</span></div></div>'+
+   '<div class="md-curva">'+svgCurva(S,380,240)+'</div>'+
+   '<div class="md-tab"><table><tr><th>Mês</th><th>Previsto</th><th>Acum.</th><th>Executado</th><th>Acum.</th><th>Medido</th><th>Acum.</th></tr>'+S.map(function(s){ return '<tr><td>'+mesNome(s.m)+'</td><td class="n">'+fq(s.pm,1)+'%</td><td class="n">'+fq(s.prev,1)+'%</td><td class="n">'+fq(s.em,1)+'%</td><td class="n">'+(s.exec==null?"-":fq(s.exec,1)+"%")+'</td><td class="n">'+fq(s.mm,1)+'%</td><td class="n">'+(s.med==null?"-":fq(s.med,1)+"%")+'</td></tr>'; }).join("")+'</table></div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(ro()?'':'<button class="ac5-save" onclick="mgiMedPrevisto()">Editar previsto</button>')+'</div>'); };
+window.mgiMedPrevisto=function(){ var c=contrato(); var P=previsto(c);
+  modal('<h3>Previsto por mês</h3><p class="md-sub">% do contrato previsto em cada mês (do cronograma). Em branco, o app distribui por igual.</p>'+(P.length?'<div class="md-prev">'+P.map(function(x){ return '<label>'+mesNome(x.m)+'<input class="mp-p" data-m="'+x.m+'" inputmode="decimal" value="'+(num((c.previsto||{})[x.m])?fq((c.previsto||{})[x.m],2):"")+'"></label>'; }).join("")+'</div>':'<p class="pi-nada">Informe início e término do contrato primeiro.</p>')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedCurva()">Voltar</button><button class="ac5-save" onclick="mgiMedPrevOk()">Salvar</button></div>'); };
+window.mgiMedPrevOk=function(){ var c=contrato(); var P={}, s=0; [].slice.call(document.querySelectorAll(".mp-p")).forEach(function(i){ var v=num(i.value); if(v>0){ P[i.dataset.m]=v; s+=v; } }); if(s&&Math.abs(s-100)>0.5&&!confirm("A soma está em "+fq(s,1)+"% (deveria ser 100%). Salvar assim mesmo?")) return; c.previsto=P; gravar("medContratos",c); salvar(); mgiMedCurva(); };
+
+// ───────── mapa da medição ─────────
+var MAPA=null, SM={medido:["Medido","#7c3aed"],apto:["Apto a medir","#0A9E6C"],retido:["Retido / falta FVS","#DC2626"],parcial:["Em boletim","#475569"],sem:["Sem lançamento","#94a3b8"]};
+function sitTrecho(c,t){ var L=lancs(c).filter(function(l){ return l.trechoId===t.id; }); if(!L.length) return "sem"; var s=L.map(function(l){ return stLanc(l,c).st; }); if(s.some(function(x){ return x==="retido"||x==="semfvs"; })) return "retido"; if(s.some(function(x){ return x==="apto"||x==="livre"; })) return "apto"; if(s.some(function(x){ return x==="boletim"; })) return "parcial"; return "medido"; }
+window.mgiMedMapa=async function(){ var c=contrato(); if(!c) return; var T=trechosObra(); var cont={}; T.forEach(function(t){ var s=sitTrecho(c,t); cont[s]=(cont[s]||0)+1; });
+  modal('<h3>🗺️ Mapa da medição</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+T.length+' trechos</p><div class="mp-leg">'+Object.keys(SM).map(function(k){ return '<button><i style="background:'+SM[k][1]+'"></i>'+SM[k][0]+' <b>'+(cont[k]||0)+'</b></button>'; }).join("")+'</div><div id="md-mapa" class="md-mapa"></div>'+
+   '<div class="rg-lista">'+T.map(function(t){ var s=sitTrecho(c,t); var q=lancs(c).filter(function(l){ return l.trechoId===t.id; }); return '<div class="rg-it" style="border-left-color:'+SM[s][1]+'"><div class="rg-tx"><span class="rg-tp" style="color:'+SM[s][1]+'">'+SM[s][0]+'</span><b>'+E(trechoNome(t.id))+'</b><span>'+q.length+' lançamento(s)'+(t.extensao?' · '+E(t.extensao)+' m':'')+'</span></div></div>'; }).join("")+(T.length?'':'<p class="pi-nada">Cadastre os trechos no Mapa da obra para ver a medição por trecho.</p>')+'</div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button></div>');
+  var el=document.getElementById("md-mapa"); var cc=T.filter(function(t){ return t.ini||t.fim; }); if(!cc.length){ el.innerHTML='<div class="mp-vazio">Os trechos ainda não têm coordenadas.</div>'; return; }
+  try{ await carregarLeaflet(); }catch(e){ el.innerHTML='<div class="mp-vazio">Sem internet para carregar o mapa.</div>'; return; }
+  if(MAPA){ try{ MAPA.remove(); }catch(e){} } MAPA=L.map(el); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:20,attribution:"© OpenStreetMap"}).addTo(MAPA); var pts=[];
+  cc.forEach(function(t){ var s=sitTrecho(c,t), a=t.ini?[t.ini.lat,t.ini.lng]:null, b=t.fim?[t.fim.lat,t.fim.lng]:null; if(a) pts.push(a); if(b) pts.push(b); if(a&&b) L.polyline([a,b],{color:SM[s][1],weight:7,opacity:.9}).addTo(MAPA).bindPopup("<b>"+E(trechoNome(t.id))+"</b><br>"+SM[s][0]); });
+  if(pts.length) MAPA.fitBounds(pts,{padding:[30,30],maxZoom:18}); setTimeout(function(){ MAPA.invalidateSize(); },200); };
+
+// ───────── relatório do mês ─────────
+window.mgiMedRelMes=function(mes){ var c=contrato(); if(!c) return; mes=mes||hoje().slice(0,7);
+  if(!document.getElementById("rm-mes")||arguments.length===0){ modal('<h3>📄 Relatório físico-financeiro do mês</h3><label>Mês<input type="month" id="rm-mes" value="'+mes+'"></label><p class="md-dica">Executado no mês por item, medido, acumulado, retidos por NC e curva S. Serve de anexo ao relatório mensal da qualidade.</p><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-save" onclick="mgiMedRelMesOk()">Gerar PDF</button></div>'); return; } };
+window.mgiMedRelMesOk=function(){ var c=contrato(), mes=(document.getElementById("rm-mes")||{}).value||hoje().slice(0,7); var fimMes=mes+"-31";
+  var L=lancs(c), mm=L.filter(function(l){ return String(l.data).slice(0,7)===mes; }), ate=L.filter(function(l){ return String(l.data).slice(0,7)<=mes; });
+  var med={}; boletins(c).forEach(function(b){ if(b.status==="rascunho"||String(b.fim)>fimMes) return; (b.linhas||[]).forEach(function(ln){ med[ln.itemId]=(med[ln.itemId]||0)+medidoLinha(b,ln); }); });
+  var rows="", vm=0, va=0, vmed=0;
+  (c.itens||[]).forEach(function(i){ var qm=mm.filter(function(l){ return l.itemId===i.id; }).reduce(function(a,l){ return a+num(l.qtd); },0), qa=ate.filter(function(l){ return l.itemId===i.id; }).reduce(function(a,l){ return a+num(l.qtd); },0); if(!qm&&!qa&&!med[i.id]) return; vm+=qm*num(i.pu); va+=qa*num(i.pu); vmed+=num(med[i.id])*num(i.pu);
+    rows+='<tr><td>'+E(i.codigo||"")+'</td><td>'+E(i.desc)+'</td><td>'+E(i.un)+'</td><td class="n">'+fq(i.qtd)+'</td><td class="n">'+fq(qm)+'</td><td class="n">'+fq(qa)+'</td><td class="n">'+fq(pct(qa,num(i.qtd)),1)+'%</td><td class="n">'+fq(med[i.id]||0)+'</td></tr>'; });
+  var ret=mm.filter(function(l){ var s=stLanc(l,c).st; return s==="retido"||s==="semfvs"; }); var S=serieCurva(c).filter(function(s){ return s.m<=mes; });
+  abrirJanelaPDF(cabPDF("Relatório físico-financeiro · "+mesNome(mes),E(nomeContrato(c))+" · "+E(obraNm(c.obraId))+" · emitido em "+new Date().toLocaleDateString("pt-BR"))+
+   '<div class="k"><div><b>'+fr(vm)+'</b><span>Executado no mês</span></div><div><b>'+fr(va)+'</b><span>Executado acumulado · '+fq(pct(va,valorContr(c)),1)+'%</span></div><div><b>'+fr(vmed)+'</b><span>Medido acumulado · '+fq(pct(vmed,valorContr(c)),1)+'%</span></div><div><b>'+ret.length+'</b><span>Lançamentos retidos no mês</span></div></div>'+
+   '<table><tr><th>Item</th><th>Descrição</th><th>Un</th><th>Contratado</th><th>No mês</th><th>Acumulado</th><th>%</th><th>Medido</th></tr>'+(rows||'<tr><td colspan="8">Sem execução lançada.</td></tr>')+'</table>'+
+   (S.length?'<h2>Curva S</h2><div style="width:170mm">'+svgCurva(serieCurva(c),640,260)+'</div>':'')+
+   (ret.length?'<h2>Retidos por qualidade</h2><table><tr><th>Data</th><th>Item</th><th>Local</th><th>Qtd.</th><th>Motivo</th></tr>'+ret.map(function(l){ var it=item(c,l.itemId)||{}; return '<tr><td>'+dBR(l.data)+'</td><td>'+E((it.codigo||"")+" "+String(it.desc||"").slice(0,60))+'</td><td>'+E([trechoNome(l.trechoId),l.frente].filter(Boolean).join(" · "))+'</td><td class="n">'+fq(l.qtd)+' '+E(it.un||"")+'</td><td>'+E(stLanc(l,c).txt)+'</td></tr>'; }).join("")+'</table>':'')+'</body></html>'); };
+
+// ───────── configuração do contrato ─────────
+window.mgiMedConfig=function(){ var c=contrato(); if(!c||ro()) return; var R=regras(c);
+  modal('<h3>⚙️ Contrato e regras</h3>'+
+   '<label>Nome<input id="cf-nome" value="'+E(c.nome)+'"></label>'+(c.tipo==="sub"?'<label>Subempreiteiro<input id="cf-sub" value="'+E(c.subNome)+'"></label>':'')+
+   '<div class="fm-g2"><label>Contratante<input id="cf-cont" value="'+E(c.contratante)+'"></label><label>Nº do contrato<input id="cf-num" value="'+E(c.numero)+'"></label></div>'+
+   '<div class="fm-g2"><label>Início<input type="date" id="cf-ini" value="'+E(c.dataIni)+'"></label><label>Término<input type="date" id="cf-fim" value="'+E(c.dataFim)+'"></label></div>'+
+   '<div class="pet-s"><b>Regras de medição</b>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-trava"'+(R.trava?" checked":"")+'> Trava da qualidade: só mede com FVS conforme; NC aberta retém</label>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-bloq"'+(R.bloquearAcima?" checked":"")+'> Bloquear lançamento acima da quantidade contratada</label>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-foto"'+(R.exigeFoto?" checked":"")+'> Exigir foto em todos os lançamentos</label>'+
+    '<label>Avisar quando o item chegar a (%)<input id="cf-al" inputmode="decimal" value="'+fq(R.alertaPct)+'"></label></div>'+
+   '<div class="md-grid md-g2"><button onclick="mgiMedImportar()">📥 Planilha</button><button onclick="mgiMedCriterios()">📐 Critérios</button></div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-cancel" onclick="mgiMedContratoExcluir()">Excluir contrato</button><button class="ac5-save" onclick="mgiMedConfigOk()">Salvar</button></div>'); };
+window.mgiMedConfigOk=function(){ var c=contrato(); var g=function(i){ return (document.getElementById(i)||{}).value; }, ck=function(i){ return !!(document.getElementById(i)||{}).checked; };
+  c.nome=(g("cf-nome")||c.nome).trim(); if(g("cf-sub")!==undefined) c.subNome=g("cf-sub").trim(); c.contratante=(g("cf-cont")||"").trim(); c.numero=(g("cf-num")||"").trim(); c.dataIni=g("cf-ini")||""; c.dataFim=g("cf-fim")||"";
+  c.regras={trava:ck("cf-trava"),bloquearAcima:ck("cf-bloq"),exigeFoto:ck("cf-foto"),alertaPct:Math.min(100,Math.max(1,num(g("cf-al"))||90))}; gravar("medContratos",c); log("Alterou contrato de medição",c.nome); salvar(); toast("✅ Contrato salvo."); mgiMedicao(); };
+window.mgiMedContratoExcluir=function(){ var c=contrato(); if(lancs(c).length||boletins(c).length){ alert("Este contrato tem lançamentos ou boletins. Exclua-os antes."); return; } if(!confirm("Excluir o contrato \""+c.nome+"\"?")) return; state.medContratos=(state.medContratos||[]).filter(function(x){ return x.id!==c.id; }); lapide(c.id); CUR=null; salvar(); mgiMedicao(); };
+
+// ───────── botão no Início e no menu de Relatórios ─────────
+function botaoInicio(){ var s=document.querySelector(".pi-atalho2"); if(!s||s.querySelector(".md-btn")) return; var b=document.createElement("button"); b.className="md-btn"; b.innerHTML="📏 Medição"; b.onclick=function(){ mgiMedicao(); }; var ref=[].slice.call(s.querySelectorAll("button")).find(function(x){ return /Materiais/.test(x.textContent); }); if(ref&&ref.nextSibling) s.insertBefore(b,ref.nextSibling); else s.appendChild(b); }
+setTimeout(function(){ var o=window.renderInicio; if(typeof o==="function"&&!o._md){ var g=function(){ var r=o.apply(this,arguments); try{ botaoInicio(); }catch(e){} return r; }; g._md=1; window.renderInicio=g; try{ renderInicio=g; }catch(e){} } try{ botaoInicio(); }catch(e){}
+  var rm=window.mgiRelatoriosMenu; if(typeof rm==="function"&&!rm._md){ var h=function(){ var r=rm.apply(this,arguments); try{ var box=document.querySelector("#ficha-modal .fm-box"); if(box&&!box.querySelector(".md-rel")&&contratos().length){ var d=document.createElement("div"); d.className="md-grid md-rel"; d.innerHTML='<button onclick="mgiMedRelMes()">📏 Medição do mês<small>físico-financeiro e curva S</small></button>'; var ac=box.querySelector(".ac5-acoes"); if(ac) box.insertBefore(d,ac); else box.appendChild(d); } }catch(e){} return r; }; h._md=1; window.mgiRelatoriosMenu=h; } },120);
+})();
+</script>
+<style>
+.md-box{max-width:640px}
+.md-sub{margin:0 0 6px;color:var(--muted);font-size:.8rem}
+.md-vazio{border:1px dashed var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;margin:8px 0;font-size:.86rem}.md-vazio span{color:var(--muted);font-size:.8rem}
+.md-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.md-chips button{border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:999px;padding:6px 11px;font:700 .76rem Barlow,sans-serif;cursor:pointer}.md-chips button.on{background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff;border-color:transparent}
+.md-cab{display:flex;flex-direction:column;gap:2px;margin:6px 0}.md-cab b{font-size:.95rem}.md-cab span{font-size:.76rem;color:var(--muted)}
+.md-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:8px 0}.md-kpi>div{border:1px solid var(--border2);background:var(--bg2);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column}.md-kpi b{font-size:.98rem}.md-kpi span{font-size:.7rem;color:var(--muted)}.md-kpi .ok b{color:var(--green)}.md-kpi .ret b{color:var(--red)}
+.md-bar,.md-mini{height:9px;border-radius:99px;background:var(--bg2);border:1px solid var(--border2);display:flex;overflow:hidden;margin:4px 0}.md-bar i,.md-mini i{display:block;height:100%;background:#7c3aed}.md-bar i.ap,.md-mini i.ap{background:#14CE8D}.md-mini{height:6px;margin:3px 0}
+.md-alerta{border:1px solid #f59e0b;background:rgba(245,158,11,.1);border-radius:12px;padding:8px 10px;font-size:.78rem;margin:6px 0;line-height:1.45}
+.md-aviso{border:1px solid #107DE0;background:rgba(16,125,224,.08);border-radius:12px;padding:8px 10px;font-size:.8rem;margin:6px 0}
+.md-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}.md-grid.md-g2{grid-template-columns:1fr 1fr}.md-grid button{border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:14px;padding:11px 10px;font:700 .86rem Barlow,sans-serif;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}.md-grid button small{font:500 .7rem Barlow,sans-serif;color:var(--muted)}
+.md-grid button:only-child{grid-column:1/-1}.md-g2 .md-pri{grid-column:auto!important}.md-grid .md-pri{background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff;border:0;grid-column:1/-1}.md-grid .md-pri small{color:rgba(255,255,255,.85)}
+.md-dica{font-size:.76rem;color:var(--muted);margin:6px 0}
+.md-tab{overflow:auto;max-height:46vh;border:1px solid var(--border2);border-radius:10px;margin:6px 0}.md-tab table{width:100%;border-collapse:collapse;font-size:.74rem}.md-tab th{position:sticky;top:0;background:var(--bg2);text-align:left;padding:5px}.md-tab td{border-top:1px solid var(--border2);padding:5px;vertical-align:top}.md-tab td.n{text-align:right;white-space:nowrap}.md-tab td i{display:block;color:var(--muted);font-size:.68rem}
+.md-grp{font:800 .74rem Barlow,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:8px 2px 0}
+.md-it em{color:#D97706;font-style:normal}
+.md-svc{display:flex;flex-direction:column;gap:4px;margin:4px 0}.md-svc label{display:flex!important;flex-direction:row!important;gap:8px;align-items:center;justify-content:flex-start;text-align:left!important;font:500 .8rem Barlow,sans-serif!important;margin:0!important}.md-svc label input{width:auto!important;margin:0!important;flex:none}.md-svc label.sug{color:var(--muted)}
+.md-ck{display:flex!important;gap:8px;align-items:flex-start;font-size:.82rem;margin:6px 0}.md-ck input{width:auto!important;margin-top:2px}
+.fm-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.md-crit{border-left:4px solid #107DE0;background:rgba(16,125,224,.07);border-radius:10px;padding:8px 10px;margin:6px 0;display:flex;flex-direction:column;gap:3px;font-size:.8rem}.md-crit i{font-size:.74rem;color:var(--muted)}
+.md-calc{border:1px solid var(--border2);border-radius:12px;padding:8px 10px;margin:6px 0}.md-calc>b{font-size:.8rem}
+.md-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.md-sug button{border:1px dashed #14CE8D;background:transparent;color:var(--text);border-radius:999px;padding:5px 10px;font:600 .74rem Barlow,sans-serif;cursor:pointer}
+.md-fotos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.md-fotos span{position:relative}.md-fotos img{width:74px;height:74px;object-fit:cover;border-radius:8px;border:1px solid var(--border2)}.md-fotos span button{position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:22px;height:22px;background:var(--red);color:#fff;cursor:pointer}.md-addf{width:74px;height:74px;border:1px dashed var(--border);border-radius:8px;background:var(--bg2);font-size:1.4rem;cursor:pointer}
+.md-st{display:flex;align-items:center;gap:8px;border:1px solid var(--border2);border-radius:10px;padding:7px 10px;font-size:.8rem;margin:6px 0;flex-wrap:wrap}.md-st i{width:10px;height:10px;border-radius:50%;display:inline-block}.md-st span{color:var(--muted);font-size:.76rem;flex-basis:100%}
+.md-bts{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.md-bts button{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:5px 10px;font:700 .72rem Barlow,sans-serif;cursor:pointer}
+.md-gl{color:var(--red)!important;font-weight:600}.md-okf{color:var(--green)!important;font-weight:600}
+.md-ret{border:1px solid rgba(220,38,38,.35);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:.78rem;margin:8px 0}
+.md-ass{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:.78rem}.md-ass img{height:44px;background:#fff;border-radius:6px;border:1px solid var(--border2)}
+.md-com{display:flex;flex-direction:column;gap:6px;margin:8px 0}.md-com>div{border-radius:10px;padding:7px 9px;font-size:.8rem;display:flex;flex-direction:column;gap:2px}.md-com .f{background:rgba(16,125,224,.08)}.md-com .e{background:rgba(20,206,141,.1);margin-left:18px}.md-com i{font-size:.7rem;color:var(--muted)}
+.md-hist{margin:8px 0;font-size:.76rem}.md-hist span{display:block;color:var(--muted);padding:2px 0}
+.md-curva{margin:8px 0}
+.md-prev{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.md-mapa{height:300px;border-radius:12px;overflow:hidden;margin:6px 0;border:1px solid var(--border2)}
+.md-rel button{grid-column:1/-1}
+</style>
+</head><body><h1 style="font-size:15pt;margin:0 0 1mm">'+E(t)+'</h1><p style="color:#475569;font-size:8.5pt;margin:0 0 4mm">'+sub+'</p>'; }
+window.mgiMedBolPDF=function(bid){ var b=achaB(bid), c=acharC(b.contratoId), t=totBol(b,c), temPU=(b.linhas||[]).some(function(l){ return num(l.pu)>0; });
+  var rows=(b.linhas||[]).map(function(ln){ var g=glosaLinha(b,ln), m=medidoLinha(b,ln), ac=num(ln.qtdAnt)+m; return '<tr><td>'+E(ln.codigo||"")+'</td><td>'+E(ln.desc)+(ln.criterio?'<div class="crit">Critério: '+E(ln.criterio)+'</div>':'')+'</td><td>'+E(ln.un)+'</td><td class="n">'+fq(ln.qtdContr)+'</td><td class="n">'+fq(ln.qtdAnt)+'</td><td class="n">'+fq(ln.qtdPeriodo)+'</td><td class="n">'+(g?fq(g):"-")+'</td><td class="n">'+fq(ac)+'</td><td class="n">'+fq(num(ln.qtdContr)-ac)+'</td><td class="n">'+fq(pct(ac,ln.qtdContr),1)+'%</td>'+(temPU?'<td class="n">'+fr(ln.pu)+'</td><td class="n">'+fr(m*num(ln.pu))+'</td>':'')+'</tr>'; }).join("");
+  var gl=[]; (b.linhas||[]).forEach(function(ln){ var ge=ln.glosaEmp, fi=(b.fiscalItens||{})[ln.itemId]; if(ge&&num(ge.qtd)) gl.push('<tr><td>'+E(ln.codigo||"")+'</td><td>Empresa</td><td class="n">'+fq(ge.qtd)+' '+E(ln.un)+'</td><td>'+E(ge.motivo||"")+'</td></tr>'); if(fi&&fi.decisao==="glosar") gl.push('<tr><td>'+E(ln.codigo||"")+'</td><td>Fiscalização · '+E(fi.nome||"")+'</td><td class="n">'+fq(fi.qtd)+' '+E(ln.un)+'</td><td>'+E(fi.motivo||"")+'</td></tr>'); });
+  var mem=(b.linhas||[]).map(function(ln){ return (ln.lancIds||[]).map(function(id){ var l=vivos(state.medLanc).find(function(x){ return x.id===id; }); return l?'<tr><td>'+E(ln.codigo||"")+'</td><td>'+dBR(l.data)+'</td><td>'+E([trechoNome(l.trechoId),l.frente].filter(Boolean).join(" · "))+'</td><td>'+E(l.memoria||"")+'</td><td class="n">'+fq(l.qtd)+' '+E(ln.un)+'</td></tr>':""; }).join(""); }).join("");
+  abrirJanelaPDF(cabPDF("Boletim de medição nº "+b.numero,E(nomeContrato(c))+(c.contratante?" · "+E(c.contratante):"")+(c.numero?" · contrato "+E(c.numero):"")+" · "+E(obraNm(b.obraId))+" · período "+dBR(b.ini)+" a "+dBR(b.fim))+
+   '<div class="k"><div><b>'+fr(t.bruto)+'</b><span>Apresentado no período</span></div><div><b>'+fr(t.glosa)+'</b><span>Glosas</span></div><div><b>'+fr(t.liq)+'</b><span>Líquido do período</span></div><div><b>'+fq(pct(valorMedido(c,b),valorContr(c)),1)+'%</b><span>Acumulado do contrato</span></div></div>'+
+   '<table><tr><th>Item</th><th>Descrição</th><th>Un</th><th>Contratado</th><th>Anterior</th><th>Período</th><th>Glosa</th><th>Acumulado</th><th>Saldo</th><th>%</th>'+(temPU?'<th>P. unit.</th><th>Valor</th>':'')+'</tr>'+rows+(temPU?'<tr class="tot"><td colspan="11">Total líquido do período</td><td class="n">'+fr(t.liq)+'</td></tr>':'')+'</table>'+
+   (gl.length?'<h2>Glosas</h2><table><tr><th>Item</th><th>Por</th><th>Quantidade</th><th>Motivo</th></tr>'+gl.join("")+'</table>':'')+
+   (mem?'<h2>Memória de cálculo</h2><table><tr><th>Item</th><th>Data</th><th>Local</th><th>Memória</th><th>Qtd.</th></tr>'+mem+'</table>':'')+
+   ((b.retidos||[]).length?'<h2>Retidos para o próximo boletim</h2><p style="font-size:8pt">'+b.retidos.length+' lançamento(s) aguardando FVS ou correção de não conformidade.</p>':'')+
+   '<table style="margin-top:12mm"><tr><td style="height:22mm;width:50%;vertical-align:bottom;text-align:center">'+E(b.enviadoPor||b.criadoPor||"")+'<br>Responsável pela medição</td><td style="vertical-align:bottom;text-align:center">'+(b.assinFiscal?'<img src="'+E(b.assinFiscal.img)+'" style="max-height:16mm"><br>':'')+E((b.assinFiscal||b.aprovadoFiscal||{}).nome||"")+'<br>Fiscalização</td></tr></table></body></html>'); };
+function valorMedido(c,ateB){ var m=medidoPorItem(c), v=0; (c.itens||[]).forEach(function(i){ v+=num(m[i.id])*num(i.pu); }); if(ateB&&ateB.status==="rascunho") v+=totBol(ateB,c).liq; return v; }
+window.mgiMedBolXLS=async function(bid){ var b=achaB(bid), c=acharC(b.contratoId); try{ await carregarXLSX(); }catch(e){ alert(e.message); return; }
+  var A=[["Boletim de medição nº "+b.numero],[nomeContrato(c)+(c.contratante?" · "+c.contratante:"")+(c.numero?" · contrato "+c.numero:"")],["Obra: "+obraNm(b.obraId)+" · período "+dBR(b.ini)+" a "+dBR(b.fim)],[],["Item","Descrição","Un","Contratado","Anterior","Período","Glosa","Acumulado","Saldo","%","Preço unitário","Valor do período","Critério de medição"]];
+  (b.linhas||[]).forEach(function(ln){ var g=glosaLinha(b,ln), m=medidoLinha(b,ln), ac=num(ln.qtdAnt)+m; A.push([ln.codigo||"",ln.desc,ln.un,num(ln.qtdContr),num(ln.qtdAnt),num(ln.qtdPeriodo),g,ac,num(ln.qtdContr)-ac,num(ln.qtdContr)?ac/num(ln.qtdContr):0,num(ln.pu),m*num(ln.pu),ln.criterio||""]); });
+  var M=[["Item","Data","Trecho","Frente","Memória","Quantidade","Un","Autor"]]; (b.linhas||[]).forEach(function(ln){ (ln.lancIds||[]).forEach(function(id){ var l=vivos(state.medLanc).find(function(x){ return x.id===id; }); if(l) M.push([ln.codigo||"",dBR(l.data),trechoNome(l.trechoId),l.frente||"",l.memoria||"",num(l.qtd),ln.un,l.autor||""]); }); });
+  var wb=XLSX.utils.book_new(); var ws=XLSX.utils.aoa_to_sheet(A); ws["!cols"]=[{wch:10},{wch:60},{wch:6},{wch:12},{wch:12},{wch:12},{wch:10},{wch:12},{wch:12},{wch:8},{wch:14},{wch:16},{wch:60}]; XLSX.utils.book_append_sheet(wb,ws,"Boletim"); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(M),"Memória de cálculo");
+  XLSX.writeFile(wb,"Boletim de medicao n"+b.numero+" - "+String(nomeContrato(c)).replace(/[\\/:*?"<>|]/g,"")+".xlsx"); };
+
+// ───────── curva S ─────────
+function meses(a,b){ var out=[]; if(!a||!b) return out; var d=new Date(a.slice(0,7)+"-01T12:00:00"), f=new Date(b.slice(0,7)+"-01T12:00:00"); while(d<=f&&out.length<120){ out.push(d.toISOString().slice(0,7)); d.setMonth(d.getMonth()+1); } return out; }
+function previsto(c){ var M=meses(c.dataIni,c.dataFim||c.dataIni); var P=c.previsto||{}; var tem=M.some(function(m){ return num(P[m])>0; }); return M.map(function(m){ return {m:m,p:tem?num(P[m]):(M.length?100/M.length:0)}; }); }
+function serieCurva(c){ var P=previsto(c); var V=valorContr(c)||1, usaQ=!valorContr(c); var exec={}, med={};
+  var peso=function(itemId,q){ var it=item(c,itemId); if(!it) return 0; return usaQ?(num(it.qtd)?q/num(it.qtd)/((c.itens||[]).length||1)*100:0):q*num(it.pu)/V*100; };
+  lancs(c).forEach(function(l){ var s=stLanc(l,c).st; var m=String(l.data).slice(0,7); exec[m]=(exec[m]||0)+peso(l.itemId,num(l.qtd)); });
+  boletins(c).forEach(function(b){ if(b.status==="rascunho") return; var m=String(b.fim).slice(0,7); (b.linhas||[]).forEach(function(ln){ med[m]=(med[m]||0)+peso(ln.itemId,medidoLinha(b,ln)); }); });
+  var todos=P.map(function(x){ return x.m; }); Object.keys(exec).concat(Object.keys(med)).forEach(function(m){ if(todos.indexOf(m)<0) todos.push(m); }); todos.sort();
+  var ap=0, ae=0, am=0, hojeM=hoje().slice(0,7); return todos.map(function(m){ var p=(P.find(function(x){ return x.m===m; })||{}).p||0; ap+=p; ae+=exec[m]||0; am+=med[m]||0; return {m:m,prev:Math.min(100,ap),exec:m<=hojeM?ae:null,med:m<=hojeM?am:null,pm:p,em:exec[m]||0,mm:med[m]||0}; }); }
+function svgCurva(S,W,H){ W=W||640; H=H||300; var pl=38,pr=12,pt=14,pb=34, n=S.length; if(!n) return ""; var x=function(i){ return pl+(n===1?0:(W-pl-pr)*i/(n-1)); }, y=function(v){ return pt+(H-pt-pb)*(1-Math.min(110,v)/110); };
+  var path=function(k,cor,dash){ var d=""; S.forEach(function(s,i){ if(s[k]==null) return; d+=(d?"L":"M")+x(i).toFixed(1)+" "+y(s[k]).toFixed(1); }); return d?'<path d="'+d+'" fill="none" stroke="'+cor+'" stroke-width="2.5"'+(dash?' stroke-dasharray="5 4"':'')+'/>':""; };
+  var g=""; [0,25,50,75,100].forEach(function(v){ g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e2e8f0"/><text x="'+(pl-5)+'" y="'+(y(v)+3)+'" font-size="9" text-anchor="end" fill="#64748b">'+v+'%</text>'; });
+  var step=Math.max(1,Math.ceil(n/10)); S.forEach(function(s,i){ if(i%step===0||i===n-1) g+='<text x="'+x(i)+'" y="'+(H-pb+14)+'" font-size="9" text-anchor="middle" fill="#64748b">'+mesNome(s.m)+'</text>'; });
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border-radius:10px">'+g+path("prev","#94a3b8",true)+path("exec","#107DE0")+path("med","#0A9E6C")+'<g font-size="10"><rect x="'+pl+'" y="'+(H-12)+'" width="10" height="3" fill="#94a3b8"/><text x="'+(pl+14)+'" y="'+(H-8)+'" fill="#334155">Previsto</text><rect x="'+(pl+80)+'" y="'+(H-12)+'" width="10" height="3" fill="#107DE0"/><text x="'+(pl+94)+'" y="'+(H-8)+'" fill="#334155">Executado (lançado)</text><rect x="'+(pl+215)+'" y="'+(H-12)+'" width="10" height="3" fill="#0A9E6C"/><text x="'+(pl+229)+'" y="'+(H-8)+'" fill="#334155">Medido</text></g></svg>'; }
+window.mgiMedCurva=function(){ var c=contrato(); if(!c) return; var S=serieCurva(c); var u=S.filter(function(s){ return s.exec!=null; }).pop()||{};
+  modal('<h3>📈 Curva S</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+(valorContr(c)?"por valor":"por quantidade (sem preços na planilha)")+'</p>'+
+   (c.dataIni&&c.dataFim?'':'<div class="md-aviso">Informe início e término do contrato em "Contrato e regras" para traçar o previsto.</div>')+
+   '<div class="md-kpi"><div><b>'+fq(u.prev||0,1)+'%</b><span>previsto até hoje</span></div><div><b>'+fq(u.exec||0,1)+'%</b><span>executado</span></div><div class="ok"><b>'+fq(u.med||0,1)+'%</b><span>medido</span></div></div>'+
+   '<div class="md-curva">'+svgCurva(S)+'</div>'+
+   '<div class="md-tab"><table><tr><th>Mês</th><th>Previsto</th><th>Acum.</th><th>Executado</th><th>Acum.</th><th>Medido</th><th>Acum.</th></tr>'+S.map(function(s){ return '<tr><td>'+mesNome(s.m)+'</td><td class="n">'+fq(s.pm,1)+'%</td><td class="n">'+fq(s.prev,1)+'%</td><td class="n">'+fq(s.em,1)+'%</td><td class="n">'+(s.exec==null?"-":fq(s.exec,1)+"%")+'</td><td class="n">'+fq(s.mm,1)+'%</td><td class="n">'+(s.med==null?"-":fq(s.med,1)+"%")+'</td></tr>'; }).join("")+'</table></div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(ro()?'':'<button class="ac5-save" onclick="mgiMedPrevisto()">Editar previsto</button>')+'</div>'); };
+window.mgiMedPrevisto=function(){ var c=contrato(); var P=previsto(c);
+  modal('<h3>Previsto por mês</h3><p class="md-sub">% do contrato previsto em cada mês (do cronograma). Em branco, o app distribui por igual.</p>'+(P.length?'<div class="md-prev">'+P.map(function(x){ return '<label>'+mesNome(x.m)+'<input class="mp-p" data-m="'+x.m+'" inputmode="decimal" value="'+(num((c.previsto||{})[x.m])?fq((c.previsto||{})[x.m],2):"")+'"></label>'; }).join("")+'</div>':'<p class="pi-nada">Informe início e término do contrato primeiro.</p>')+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedCurva()">Voltar</button><button class="ac5-save" onclick="mgiMedPrevOk()">Salvar</button></div>'); };
+window.mgiMedPrevOk=function(){ var c=contrato(); var P={}, s=0; [].slice.call(document.querySelectorAll(".mp-p")).forEach(function(i){ var v=num(i.value); if(v>0){ P[i.dataset.m]=v; s+=v; } }); if(s&&Math.abs(s-100)>0.5&&!confirm("A soma está em "+fq(s,1)+"% (deveria ser 100%). Salvar assim mesmo?")) return; c.previsto=P; gravar("medContratos",c); salvar(); mgiMedCurva(); };
+
+// ───────── mapa da medição ─────────
+var MAPA=null, SM={medido:["Medido","#7c3aed"],apto:["Apto a medir","#0A9E6C"],retido:["Retido / falta FVS","#DC2626"],parcial:["Em boletim","#475569"],sem:["Sem lançamento","#94a3b8"]};
+function sitTrecho(c,t){ var L=lancs(c).filter(function(l){ return l.trechoId===t.id; }); if(!L.length) return "sem"; var s=L.map(function(l){ return stLanc(l,c).st; }); if(s.some(function(x){ return x==="retido"||x==="semfvs"; })) return "retido"; if(s.some(function(x){ return x==="apto"||x==="livre"; })) return "apto"; if(s.some(function(x){ return x==="boletim"; })) return "parcial"; return "medido"; }
+window.mgiMedMapa=async function(){ var c=contrato(); if(!c) return; var T=trechosObra(); var cont={}; T.forEach(function(t){ var s=sitTrecho(c,t); cont[s]=(cont[s]||0)+1; });
+  modal('<h3>🗺️ Mapa da medição</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+T.length+' trechos</p><div class="mp-leg">'+Object.keys(SM).map(function(k){ return '<button><i style="background:'+SM[k][1]+'"></i>'+SM[k][0]+' <b>'+(cont[k]||0)+'</b></button>'; }).join("")+'</div><div id="md-mapa" class="md-mapa"></div>'+
+   '<div class="rg-lista">'+T.map(function(t){ var s=sitTrecho(c,t); var q=lancs(c).filter(function(l){ return l.trechoId===t.id; }); return '<div class="rg-it" style="border-left-color:'+SM[s][1]+'"><div class="rg-tx"><span class="rg-tp" style="color:'+SM[s][1]+'">'+SM[s][0]+'</span><b>'+E(trechoNome(t.id))+'</b><span>'+q.length+' lançamento(s)'+(t.extensao?' · '+E(t.extensao)+' m':'')+'</span></div></div>'; }).join("")+(T.length?'':'<p class="pi-nada">Cadastre os trechos no Mapa da obra para ver a medição por trecho.</p>')+'</div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button></div>');
+  var el=document.getElementById("md-mapa"); var cc=T.filter(function(t){ return t.ini||t.fim; }); if(!cc.length){ el.innerHTML='<div class="mp-vazio">Os trechos ainda não têm coordenadas.</div>'; return; }
+  try{ await carregarLeaflet(); }catch(e){ el.innerHTML='<div class="mp-vazio">Sem internet para carregar o mapa.</div>'; return; }
+  if(MAPA){ try{ MAPA.remove(); }catch(e){} } MAPA=L.map(el); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:20,attribution:"© OpenStreetMap"}).addTo(MAPA); var pts=[];
+  cc.forEach(function(t){ var s=sitTrecho(c,t), a=t.ini?[t.ini.lat,t.ini.lng]:null, b=t.fim?[t.fim.lat,t.fim.lng]:null; if(a) pts.push(a); if(b) pts.push(b); if(a&&b) L.polyline([a,b],{color:SM[s][1],weight:7,opacity:.9}).addTo(MAPA).bindPopup("<b>"+E(trechoNome(t.id))+"</b><br>"+SM[s][0]); });
+  if(pts.length) MAPA.fitBounds(pts,{padding:[30,30],maxZoom:18}); setTimeout(function(){ MAPA.invalidateSize(); },200); };
+
+// ───────── relatório do mês ─────────
+window.mgiMedRelMes=function(mes){ var c=contrato(); if(!c) return; mes=mes||hoje().slice(0,7);
+  if(!document.getElementById("rm-mes")||arguments.length===0){ modal('<h3>📄 Relatório físico-financeiro do mês</h3><label>Mês<input type="month" id="rm-mes" value="'+mes+'"></label><p class="md-dica">Executado no mês por item, medido, acumulado, retidos por NC e curva S. Serve de anexo ao relatório mensal da qualidade.</p><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-save" onclick="mgiMedRelMesOk()">Gerar PDF</button></div>'); return; } };
+window.mgiMedRelMesOk=function(){ var c=contrato(), mes=(document.getElementById("rm-mes")||{}).value||hoje().slice(0,7); var fimMes=mes+"-31";
+  var L=lancs(c), mm=L.filter(function(l){ return String(l.data).slice(0,7)===mes; }), ate=L.filter(function(l){ return String(l.data).slice(0,7)<=mes; });
+  var med={}; boletins(c).forEach(function(b){ if(b.status==="rascunho"||String(b.fim)>fimMes) return; (b.linhas||[]).forEach(function(ln){ med[ln.itemId]=(med[ln.itemId]||0)+medidoLinha(b,ln); }); });
+  var rows="", vm=0, va=0, vmed=0;
+  (c.itens||[]).forEach(function(i){ var qm=mm.filter(function(l){ return l.itemId===i.id; }).reduce(function(a,l){ return a+num(l.qtd); },0), qa=ate.filter(function(l){ return l.itemId===i.id; }).reduce(function(a,l){ return a+num(l.qtd); },0); if(!qm&&!qa&&!med[i.id]) return; vm+=qm*num(i.pu); va+=qa*num(i.pu); vmed+=num(med[i.id])*num(i.pu);
+    rows+='<tr><td>'+E(i.codigo||"")+'</td><td>'+E(i.desc)+'</td><td>'+E(i.un)+'</td><td class="n">'+fq(i.qtd)+'</td><td class="n">'+fq(qm)+'</td><td class="n">'+fq(qa)+'</td><td class="n">'+fq(pct(qa,num(i.qtd)),1)+'%</td><td class="n">'+fq(med[i.id]||0)+'</td></tr>'; });
+  var ret=mm.filter(function(l){ var s=stLanc(l,c).st; return s==="retido"||s==="semfvs"; }); var S=serieCurva(c).filter(function(s){ return s.m<=mes; });
+  abrirJanelaPDF(cabPDF("Relatório físico-financeiro · "+mesNome(mes),E(nomeContrato(c))+" · "+E(obraNm(c.obraId))+" · emitido em "+new Date().toLocaleDateString("pt-BR"))+
+   '<div class="k"><div><b>'+fr(vm)+'</b><span>Executado no mês</span></div><div><b>'+fr(va)+'</b><span>Executado acumulado · '+fq(pct(va,valorContr(c)),1)+'%</span></div><div><b>'+fr(vmed)+'</b><span>Medido acumulado · '+fq(pct(vmed,valorContr(c)),1)+'%</span></div><div><b>'+ret.length+'</b><span>Lançamentos retidos no mês</span></div></div>'+
+   '<table><tr><th>Item</th><th>Descrição</th><th>Un</th><th>Contratado</th><th>No mês</th><th>Acumulado</th><th>%</th><th>Medido</th></tr>'+(rows||'<tr><td colspan="8">Sem execução lançada.</td></tr>')+'</table>'+
+   (S.length?'<h2>Curva S</h2>'+svgCurva(serieCurva(c),700,280):'')+
+   (ret.length?'<h2>Retidos por qualidade</h2><table><tr><th>Data</th><th>Item</th><th>Local</th><th>Qtd.</th><th>Motivo</th></tr>'+ret.map(function(l){ var it=item(c,l.itemId)||{}; return '<tr><td>'+dBR(l.data)+'</td><td>'+E((it.codigo||"")+" "+String(it.desc||"").slice(0,60))+'</td><td>'+E([trechoNome(l.trechoId),l.frente].filter(Boolean).join(" · "))+'</td><td class="n">'+fq(l.qtd)+' '+E(it.un||"")+'</td><td>'+E(stLanc(l,c).txt)+'</td></tr>'; }).join("")+'</table>':'')+'</body></html>'); };
+
+// ───────── configuração do contrato ─────────
+window.mgiMedConfig=function(){ var c=contrato(); if(!c||ro()) return; var R=regras(c);
+  modal('<h3>⚙️ Contrato e regras</h3>'+
+   '<label>Nome<input id="cf-nome" value="'+E(c.nome)+'"></label>'+(c.tipo==="sub"?'<label>Subempreiteiro<input id="cf-sub" value="'+E(c.subNome)+'"></label>':'')+
+   '<div class="fm-g2"><label>Contratante<input id="cf-cont" value="'+E(c.contratante)+'"></label><label>Nº do contrato<input id="cf-num" value="'+E(c.numero)+'"></label></div>'+
+   '<div class="fm-g2"><label>Início<input type="date" id="cf-ini" value="'+E(c.dataIni)+'"></label><label>Término<input type="date" id="cf-fim" value="'+E(c.dataFim)+'"></label></div>'+
+   '<div class="pet-s"><b>Regras de medição</b>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-trava"'+(R.trava?" checked":"")+'> Trava da qualidade: só mede com FVS conforme; NC aberta retém</label>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-bloq"'+(R.bloquearAcima?" checked":"")+'> Bloquear lançamento acima da quantidade contratada</label>'+
+    '<label class="md-ck"><input type="checkbox" id="cf-foto"'+(R.exigeFoto?" checked":"")+'> Exigir foto em todos os lançamentos</label>'+
+    '<label>Avisar quando o item chegar a (%)<input id="cf-al" inputmode="decimal" value="'+fq(R.alertaPct)+'"></label></div>'+
+   '<div class="md-grid md-g2"><button onclick="mgiMedImportar()">📥 Planilha</button><button onclick="mgiMedCriterios()">📐 Critérios</button></div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-cancel" onclick="mgiMedContratoExcluir()">Excluir contrato</button><button class="ac5-save" onclick="mgiMedConfigOk()">Salvar</button></div>'); };
+window.mgiMedConfigOk=function(){ var c=contrato(); var g=function(i){ return (document.getElementById(i)||{}).value; }, ck=function(i){ return !!(document.getElementById(i)||{}).checked; };
+  c.nome=(g("cf-nome")||c.nome).trim(); if(g("cf-sub")!==undefined) c.subNome=g("cf-sub").trim(); c.contratante=(g("cf-cont")||"").trim(); c.numero=(g("cf-num")||"").trim(); c.dataIni=g("cf-ini")||""; c.dataFim=g("cf-fim")||"";
+  c.regras={trava:ck("cf-trava"),bloquearAcima:ck("cf-bloq"),exigeFoto:ck("cf-foto"),alertaPct:Math.min(100,Math.max(1,num(g("cf-al"))||90))}; gravar("medContratos",c); log("Alterou contrato de medição",c.nome); salvar(); toast("✅ Contrato salvo."); mgiMedicao(); };
+window.mgiMedContratoExcluir=function(){ var c=contrato(); if(lancs(c).length||boletins(c).length){ alert("Este contrato tem lançamentos ou boletins. Exclua-os antes."); return; } if(!confirm("Excluir o contrato \""+c.nome+"\"?")) return; state.medContratos=(state.medContratos||[]).filter(function(x){ return x.id!==c.id; }); lapide(c.id); CUR=null; salvar(); mgiMedicao(); };
+
+// ───────── botão no Início e no menu de Relatórios ─────────
+function botaoInicio(){ var s=document.querySelector(".pi-atalho2"); if(!s||s.querySelector(".md-btn")) return; var b=document.createElement("button"); b.className="md-btn"; b.innerHTML="📏 Medição"; b.onclick=function(){ mgiMedicao(); }; var ref=[].slice.call(s.querySelectorAll("button")).find(function(x){ return /Materiais/.test(x.textContent); }); if(ref&&ref.nextSibling) s.insertBefore(b,ref.nextSibling); else s.appendChild(b); }
+setTimeout(function(){ var o=window.renderInicio; if(typeof o==="function"&&!o._md){ var g=function(){ var r=o.apply(this,arguments); try{ botaoInicio(); }catch(e){} return r; }; g._md=1; window.renderInicio=g; try{ renderInicio=g; }catch(e){} } try{ botaoInicio(); }catch(e){}
+  var rm=window.mgiRelatoriosMenu; if(typeof rm==="function"&&!rm._md){ var h=function(){ var r=rm.apply(this,arguments); try{ var box=document.querySelector("#ficha-modal .fm-box"); if(box&&!box.querySelector(".md-rel")&&contratos().length){ var d=document.createElement("div"); d.className="md-grid md-rel"; d.innerHTML='<button onclick="mgiMedRelMes()">📏 Medição do mês<small>físico-financeiro e curva S</small></button>'; var ac=box.querySelector(".ac5-acoes"); if(ac) box.insertBefore(d,ac); else box.appendChild(d); } }catch(e){} return r; }; h._md=1; window.mgiRelatoriosMenu=h; } },120);
+})();
+</script>
+<style>
+.md-box{max-width:640px}
+.md-sub{margin:0 0 6px;color:var(--muted);font-size:.8rem}
+.md-vazio{border:1px dashed var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;margin:8px 0;font-size:.86rem}.md-vazio span{color:var(--muted);font-size:.8rem}
+.md-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.md-chips button{border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:999px;padding:6px 11px;font:700 .76rem Barlow,sans-serif;cursor:pointer}.md-chips button.on{background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff;border-color:transparent}
+.md-cab{display:flex;flex-direction:column;gap:2px;margin:6px 0}.md-cab b{font-size:.95rem}.md-cab span{font-size:.76rem;color:var(--muted)}
+.md-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:8px 0}.md-kpi>div{border:1px solid var(--border2);background:var(--bg2);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column}.md-kpi b{font-size:.98rem}.md-kpi span{font-size:.7rem;color:var(--muted)}.md-kpi .ok b{color:var(--green)}.md-kpi .ret b{color:var(--red)}
+.md-bar,.md-mini{height:9px;border-radius:99px;background:var(--bg2);border:1px solid var(--border2);display:flex;overflow:hidden;margin:4px 0}.md-bar i,.md-mini i{display:block;height:100%;background:#7c3aed}.md-bar i.ap,.md-mini i.ap{background:#14CE8D}.md-mini{height:6px;margin:3px 0}
+.md-alerta{border:1px solid #f59e0b;background:rgba(245,158,11,.1);border-radius:12px;padding:8px 10px;font-size:.78rem;margin:6px 0;line-height:1.45}
+.md-aviso{border:1px solid #107DE0;background:rgba(16,125,224,.08);border-radius:12px;padding:8px 10px;font-size:.8rem;margin:6px 0}
+.md-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}.md-grid.md-g2{grid-template-columns:1fr 1fr}.md-grid button{border:1px solid var(--border);background:var(--bg2);color:var(--text);border-radius:14px;padding:11px 10px;font:700 .86rem Barlow,sans-serif;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}.md-grid button small{font:500 .7rem Barlow,sans-serif;color:var(--muted)}
+.md-grid .md-pri{background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff;border:0;grid-column:1/-1}.md-grid .md-pri small{color:rgba(255,255,255,.85)}
+.md-dica{font-size:.76rem;color:var(--muted);margin:6px 0}
+.md-tab{overflow:auto;max-height:46vh;border:1px solid var(--border2);border-radius:10px;margin:6px 0}.md-tab table{width:100%;border-collapse:collapse;font-size:.74rem}.md-tab th{position:sticky;top:0;background:var(--bg2);text-align:left;padding:5px}.md-tab td{border-top:1px solid var(--border2);padding:5px;vertical-align:top}.md-tab td.n{text-align:right;white-space:nowrap}.md-tab td i{display:block;color:var(--muted);font-size:.68rem}
+.md-grp{font:800 .74rem Barlow,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:8px 2px 0}
+.md-it em{color:#D97706;font-style:normal}
+.md-svc{display:flex;flex-direction:column;gap:4px;margin:4px 0}.md-svc label{display:flex;gap:6px;align-items:center;font-size:.8rem}.md-svc label.sug{color:var(--muted)}
+.md-ck{display:flex!important;gap:8px;align-items:flex-start;font-size:.82rem;margin:6px 0}.md-ck input{width:auto!important;margin-top:2px}
+.fm-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.md-crit{border-left:4px solid #107DE0;background:rgba(16,125,224,.07);border-radius:10px;padding:8px 10px;margin:6px 0;display:flex;flex-direction:column;gap:3px;font-size:.8rem}.md-crit i{font-size:.74rem;color:var(--muted)}
+.md-calc{border:1px solid var(--border2);border-radius:12px;padding:8px 10px;margin:6px 0}.md-calc>b{font-size:.8rem}
+.md-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.md-sug button{border:1px dashed #14CE8D;background:transparent;color:var(--text);border-radius:999px;padding:5px 10px;font:600 .74rem Barlow,sans-serif;cursor:pointer}
+.md-fotos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.md-fotos span{position:relative}.md-fotos img{width:74px;height:74px;object-fit:cover;border-radius:8px;border:1px solid var(--border2)}.md-fotos span button{position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:22px;height:22px;background:var(--red);color:#fff;cursor:pointer}.md-addf{width:74px;height:74px;border:1px dashed var(--border);border-radius:8px;background:var(--bg2);font-size:1.4rem;cursor:pointer}
+.md-st{display:flex;align-items:center;gap:8px;border:1px solid var(--border2);border-radius:10px;padding:7px 10px;font-size:.8rem;margin:6px 0;flex-wrap:wrap}.md-st i{width:10px;height:10px;border-radius:50%;display:inline-block}.md-st span{color:var(--muted);font-size:.76rem;flex-basis:100%}
+.md-bts{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.md-bts button{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:5px 10px;font:700 .72rem Barlow,sans-serif;cursor:pointer}
+.md-gl{color:var(--red)!important;font-weight:600}.md-okf{color:var(--green)!important;font-weight:600}
+.md-ret{border:1px solid rgba(220,38,38,.35);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:.78rem;margin:8px 0}
+.md-ass{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:.78rem}.md-ass img{height:44px;background:#fff;border-radius:6px;border:1px solid var(--border2)}
+.md-com{display:flex;flex-direction:column;gap:6px;margin:8px 0}.md-com>div{border-radius:10px;padding:7px 9px;font-size:.8rem;display:flex;flex-direction:column;gap:2px}.md-com .f{background:rgba(16,125,224,.08)}.md-com .e{background:rgba(20,206,141,.1);margin-left:18px}.md-com i{font-size:.7rem;color:var(--muted)}
+.md-hist{margin:8px 0;font-size:.76rem}.md-hist span{display:block;color:var(--muted);padding:2px 0}
+.md-curva{margin:8px 0}
+.md-prev{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.md-mapa{height:300px;border-radius:12px;overflow:hidden;margin:6px 0;border:1px solid var(--border2)}
+.md-rel button{grid-column:1/-1}
 </style>
 
 </body>

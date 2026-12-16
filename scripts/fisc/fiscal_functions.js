@@ -1,11 +1,11 @@
 
 /* FISCAL-INICIO */
 // ═════════════════════════════════════════════════════════════════════════════
-// MGI PRO · FISCALIZAÇÃO (v108): só a obra liberada, assinatura, comentários,
+// MGI PRO · FISCALIZAÇÃO (v108/v112): só a obra liberada, assinatura, comentários,
 // de acordo nas não conformidades, aviso no celular da equipe e histórico de acessos.
 // ═════════════════════════════════════════════════════════════════════════════
-const FISC_LISTAS = ["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais"];
-const FISC_ACOES_LISTAS = ["diarios","fvsSalvas","liberacoes"];
+const FISC_LISTAS = ["diarios","fvsSalvas","auditoriasSalvas","dds","liberacoes","materiais","medContratos","medLanc","medBoletins"];
+const FISC_ACOES_LISTAS = ["diarios","fvsSalvas","liberacoes","medBoletins"];
 function fiscRegDocId(k,id){ return k+"__"+String(id).replace(/[\/#\[\]\.]/g,"_").slice(0,400); }
 function fiscMs(v){ if(!v) return null; if(typeof v === "number") return v; if(v.toMillis) return v.toMillis(); const n = Date.parse(v); return isNaN(n) ? null : n; }
 async function fiscPerfil(auth){
@@ -38,7 +38,7 @@ async function fiscPush(tid, titulo, corpo){
   }catch(e){ console.warn("fiscPush", e.message); return 0; }
 }
 function fiscRotulo(lista, d){ const dt = x => x ? String(x).slice(0,10).split("-").reverse().join("/") : "";
-  if(lista === "diarios") return "Diário de " + dt(d.data); if(lista === "fvsSalvas") return "FVS " + (d.serviceName || "") + (d.info && d.info.data ? " · " + dt(d.info.data) : ""); return "Liberação " + (d.frente || "") + (d.data ? " · " + dt(d.data) : ""); }
+  if(lista === "diarios") return "Diário de " + dt(d.data); if(lista === "fvsSalvas") return "FVS " + (d.serviceName || "") + (d.info && d.info.data ? " · " + dt(d.info.data) : ""); if(lista === "medBoletins") return "Boletim de medição nº " + (d.numero || "") + (d.fim ? " · até " + dt(d.fim) : ""); return "Liberação " + (d.frente || "") + (d.data ? " · " + dt(d.data) : ""); }
 async function fiscLog(tenantId, auth, eu, extra){
   await db.collection("empresas").doc(tenantId).collection("acessosFiscal").add(Object.assign({
     uid: auth.uid, email: auth.token.email || "", nome: eu.nome || "", obraId: eu.obraId || null, obraNome: eu.obraNome || "",
@@ -107,13 +107,27 @@ exports.fiscalAcao = onCall({ region: REGIAO_EQUIPE }, async (req) => {
       const prazo = /^\d{4}-\d{2}-\d{2}$/.test(String(q.prazo || "")) ? String(q.prazo) : "";
       if(dec === "corrigir" && !prazo) throw new HttpsError("invalid-argument", "Informe o prazo para a correção.");
       d.ncFiscal = Object.assign({}, d.ncFiscal || {}); d.ncFiscal[k] = { decisao: dec, prazo: dec === "corrigir" ? prazo : "", obs: String(q.obs || "").trim().slice(0, 600), nome, email: auth.token.email || "", em: agora };
+    } else if(acao === "medItem"){
+      // v112: fiscalização aprova ou glosa item do boletim de medição
+      if(lista !== "medBoletins") throw new HttpsError("invalid-argument", "Boletim inválido.");
+      if(d.status === "aprovado") throw new HttpsError("failed-precondition", "Este boletim já foi aprovado.");
+      const it = String(q.itemId || ""), dec = q.decisao === "glosar" ? "glosar" : (q.decisao === "aprovar" ? "aprovar" : "");
+      const linha = (Array.isArray(d.linhas) ? d.linhas : []).find(l => l && String(l.itemId) === it);
+      if(!linha || !dec) throw new HttpsError("invalid-argument", "Item do boletim inválido.");
+      let qg = 0; if(dec === "glosar"){ qg = Number(String(q.qtd || "0").replace(",", ".")); if(!(qg > 0) || qg > Number(linha.qtdPeriodo || 0) + 1e-9) throw new HttpsError("invalid-argument", "Quantidade glosada inválida."); if(!String(q.motivo || "").trim()) throw new HttpsError("invalid-argument", "Informe o motivo da glosa."); }
+      d.fiscalItens = Object.assign({}, d.fiscalItens || {}); d.fiscalItens[it] = { decisao: dec, qtd: qg, motivo: String(q.motivo || "").trim().slice(0, 600), nome, email: auth.token.email || "", em: agora };
+      d.historico = (Array.isArray(d.historico) ? d.historico : []).concat([{ em: agora, por: nome, papel: "fiscal", acao: dec === "glosar" ? "Glosa da fiscalização" : "Item aprovado pela fiscalização", item: String(linha.codigo || "") + " " + String(linha.desc || "").slice(0, 80), qtd: qg, motivo: String(q.motivo || "").trim().slice(0, 300) }]).slice(-400);
+    } else if(acao === "medAprovar"){
+      if(lista !== "medBoletins") throw new HttpsError("invalid-argument", "Boletim inválido.");
+      d.status = "aprovado"; d.aprovadoFiscal = { nome, email: auth.token.email || "", em: agora };
+      d.historico = (Array.isArray(d.historico) ? d.historico : []).concat([{ em: agora, por: nome, papel: "fiscal", acao: "Boletim aprovado pela fiscalização" }]).slice(-400);
     } else throw new HttpsError("invalid-argument", "Ação inválida.");
     d.atualizadoEm = agora;
     tx.update(ref, { d, v: Date.parse(agora), por: auth.token.email || "", em: admin.firestore.FieldValue.serverTimestamp() });
     return d;
   });
   await fiscLog(eu.tenantId, auth, eu, { acao, lista, registroId: id });
-  const tit = { assinar: "✍️ Fiscalização assinou", comentar: "💬 Fiscalização comentou", nc: q.decisao === "corrigir" ? "🔧 Fiscalização pediu correção" : "👍 Fiscalização de acordo" }[acao] || "👁️ Fiscalização";
+  const tit = { medItem: q.decisao === "glosar" ? "✂️ Fiscalização glosou item da medição" : "👍 Fiscalização aprovou item da medição", medAprovar: "✅ Fiscalização aprovou o boletim de medição", assinar: "✍️ Fiscalização assinou", comentar: "💬 Fiscalização comentou", nc: q.decisao === "corrigir" ? "🔧 Fiscalização pediu correção" : "👍 Fiscalização de acordo" }[acao] || "👁️ Fiscalização";
   const corpo = fiscRotulo(lista, res) + (acao === "comentar" ? ": " + String(q.texto || "").trim().slice(0, 120) : (acao === "nc" && q.decisao === "corrigir" ? " · prazo " + String(q.prazo || "").split("-").reverse().join("/") : "")) + " (" + (eu.obraNome || "obra") + ")";
   await fiscPush(eu.tenantId, tit, corpo);
   return { ok: true, d: res };
