@@ -77,8 +77,16 @@ const ELEVEN = defineSecret("ELEVENLABS_KEY");
 let vozId = null;
 // v102: voz mais solta e descontraída (tom da apresentação da Massei)
 // stability baixo = fala menos "lida"; style = mais entonação. Mudou o ajuste? troque VOZ_VERSAO para gerar as falas de novo.
-const VOZ_VERSAO = "v102", VOZ_MODELO = "eleven_multilingual_v2";
-const VOZ_AJUSTE = { stability: 0.3, similarity_boost: 0.8, style: 0.4, use_speaker_boost: true };
+// v116: voz natural (modelo novo da ElevenLabs com marcações de entonação, como no vídeo do Sigi).
+// Tenta eleven_v4; se a conta não tiver, eleven_v3; por último o modelo antigo, sem as marcações.
+const VOZ_VERSAO = "v116";
+const VOZ_MODELOS = [
+  { id: "eleven_v4", tags: true, ajuste: { stability: 0.5, similarity_boost: 0.8 } },
+  { id: "eleven_v3", tags: true, ajuste: { stability: 0.5, similarity_boost: 0.8 } },
+  { id: "eleven_multilingual_v2", tags: false, ajuste: { stability: 0.3, similarity_boost: 0.8, style: 0.4, use_speaker_boost: true } }
+];
+// tom de cada turno: manhã animada, tarde e noite acolhedoras
+function comTom(turno, texto) { return (turno === "bom-dia" ? "[excited] " : "[warmly] ") + texto; }
 // nomes em CAIXA ALTA viram "Caixa Alta" para a voz não soletrar (siglas curtas, como ETE ou SB, ficam como estão)
 function falado(s) { return String(s || "").split(" ").map(w => /^[A-ZÀ-Ý0-9]{4,}$/.test(w) && /[A-ZÀ-Ý]/.test(w) ? w.charAt(0) + w.slice(1).toLowerCase() : w).join(" ").replace(/\b(De|Da|Do|Das|Dos|E)\b(?!$)/g, (m, x, i) => i ? m.toLowerCase() : m); }
 // mesma frase do balão no app (app.html, mgiSigiFrase): se mudar aqui, mude lá
@@ -119,8 +127,14 @@ exports.sigiVoz = onCall({ region: "southamerica-east1", secrets: [ELEVEN], memo
   await ref.set({ dia: hoje, n: n + 1 }, { merge: true });
   const key = ELEVEN.value(), H = { "xi-api-key": key };
   if (!vozId) { const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: H }); const j = await r.json(); const v = (j.voices || []).find(v => /thiago massei/i.test(v.name || "")); if (!v) throw new HttpsError("not-found", "Voz Thiago Massei não encontrada."); vozId = v.voice_id; }
-  const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + vozId + "?output_format=mp3_44100_128", { method: "POST", headers: Object.assign({ "Content-Type": "application/json", accept: "audio/mpeg" }, H), body: JSON.stringify({ text: texto, model_id: VOZ_MODELO, voice_settings: VOZ_AJUSTE }) });
-  if (!r.ok) { logger.warn("sigiVoz ElevenLabs " + r.status + " " + (await r.text()).slice(0, 200)); throw new HttpsError("unavailable", "Voz indisponível agora."); }
+  let r = null;
+  for (const m of VOZ_MODELOS) {
+    r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + vozId + "?output_format=mp3_44100_128", { method: "POST", headers: Object.assign({ "Content-Type": "application/json", accept: "audio/mpeg" }, H), body: JSON.stringify({ text: m.tags ? comTom(turno, texto) : texto, model_id: m.id, voice_settings: m.ajuste }) });
+    if (r.ok) break;
+    logger.warn("sigiVoz ElevenLabs " + m.id + " " + r.status + " " + (await r.text()).slice(0, 200));
+    if (r.status === 401 || r.status === 429) break;
+  }
+  if (!r || !r.ok) throw new HttpsError("unavailable", "Voz indisponível agora.");
   const buf = Buffer.from(await r.arrayBuffer());
   await arq.save(buf, { contentType: "audio/mpeg", resumable: false });
   return { texto, audio: buf.toString("base64"), cache: false, versao: VOZ_VERSAO };

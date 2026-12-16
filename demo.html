@@ -5406,7 +5406,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=115; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=116; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -9534,7 +9534,7 @@ body:not(.mod-inicio) #nv-hdr{display:flex}
       var U=window.MGI_USER||{}, nome=String(U.nome||"").trim().split(/\s+/)[0]||"", emp=String((window.MGI_EMPRESA&&window.MGI_EMPRESA.nome)||"").trim().replace(/[\s,]+(ltda\.?|s\.?\/?a\.?|eireli|me|epp)\.?$/i,""), ob=((state.obras||[]).find(function(o){ return o.id===state.obraAtual; })||{}).nome||"";
       var o={pose:"ola",texto:mgiSigiFrase(p[1],nome,emp,ob),audio:p[1],dur:12000,fila:true,semAuto:true};
       // o balão aparece na hora; a voz com o nome da pessoa, da empresa e da obra entra assim que chegar (até 20 s); se não vier, toca o áudio fixo
-      var ck="mgi_sigi_voz3|"+p[1]+"|"+(U.uid||U.email||"")+"|"+(state.obraAtual||"")+"|"+nome+"|"+emp+"|"+ob, guard=null; try{ guard=localStorage.getItem(ck); }catch(e){}
+      var ck="mgi_sigi_voz4|"+p[1]+"|"+(U.uid||U.email||"")+"|"+(state.obraAtual||"")+"|"+nome+"|"+emp+"|"+ob, guard=null; try{ guard=localStorage.getItem(ck); }catch(e){}
       var podeVoz=vozOn()&&typeof firebase!=="undefined"&&firebase.apps&&firebase.apps.length&&U.uid;
       // v108: o balão e a voz saem juntos. Se a voz personalizada não chegar em 4 s, entra o áudio fixo na hora e a voz fica guardada para a próxima vez
       var mostrou=false; function mostra(src){ if(mostrou) return; mostrou=true; o.audio=src; fala(o); if(auto()) tocar(src); }
