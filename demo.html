@@ -5406,7 +5406,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=114; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=115; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -9912,7 +9912,7 @@ window.mgiAcessosFiscal=async function(){
 // ═════════════════════════════════════════════════════════════════════════════
 // MGI PRO · v112: Medição de serviços — planilha contratual e critérios de
 // medição (com IA), biblioteca de critérios, lançamentos de campo com memória
-// de cálculo, trava da qualidade (FVS), medição por evento, subempreiteiros,
+// de cálculo, medição por evento, subempreiteiros,
 // boletim em PDF e Excel, glosas, curva S, mapa da medição e fiscalização.
 // ═════════════════════════════════════════════════════════════════════════════
 (function(){
@@ -9970,7 +9970,7 @@ function item(c,id){ return ((c&&c.itens)||[]).find(function(i){ return i.id===i
 function lancs(c){ return vivos(state.medLanc).filter(function(l){ return c&&l.contratoId===c.id; }); }
 function boletins(c){ return vivos(state.medBoletins).filter(function(b){ return c&&b.contratoId===c.id; }).sort(function(a,b){ return (a.numero||0)-(b.numero||0); }); }
 function gravar(lista,obj){ obj.atualizadoEm=agora(); var L=state[lista]=state[lista]||[]; var i=L.findIndex(function(x){ return x&&x.id===obj.id; }); if(i>=0) L[i]=obj; else L.push(obj); }
-function regras(c){ return Object.assign({trava:true,bloquearAcima:true,exigeFoto:false,alertaPct:90},(c&&c.regras)||{}); }
+function regras(c){ return Object.assign({trava:false,bloquearAcima:true,exigeFoto:false,alertaPct:90},(c&&c.regras)||{}); }
 function nomeContrato(c){ return c?(c.tipo==="sub"?"Sub · "+(c.subNome||c.nome||"Subempreiteiro"):(c.nome||"Contrato")):""; }
 function valorContr(c){ return (c.itens||[]).reduce(function(a,i){ return a+num(i.qtd)*num(i.pu); },0); }
 function servNome(id){ var s=(typeof SERVICOS!=="undefined")&&SERVICOS.find(function(x){ return x.id===id; }); return s?s.nome:id; }
@@ -9991,21 +9991,16 @@ function fvsDoLanc(l,it){ var svc=(it&&it.servicos)||[]; if(!svc.length) return 
   var bateT=function(f){ if(t){ if(f.trechoId===t.id) return true; try{ var info=window.mgiTrechoInfo&&mgiTrechoInfo(t); if(info&&info.fvs.some(function(x){ return x.id===f.id; })) return true; }catch(e){} return false; }
     if(l.frente){ var a=norm(l.frente), b=norm(((f.info||{}).trecho||"")+" "+((f.info||{}).local||"")); return a.length>=3&&b.indexOf(a)>=0; } return false; };
   return vivos(state.fvsSalvas).filter(function(f){ return (f.obraId||null)===(l.obraId||null)&&svc.indexOf(f.serviceId)>=0&&bateT(f); }); }
-function situacao(l,c){ c=c||acharC(l.contratoId); var it=item(c,l.itemId), R=regras(c);
-  if(!it) return {st:"livre",txt:"Item removido do contrato"};
-  if(!(it.servicos||[]).length) return {st:"livre",txt:"Item sem FVS vinculada"};
-  var F=fvsDoLanc(l,it)||[]; if(!F.length) return {st:R.trava?"semfvs":"livre",txt:"Sem FVS de "+(it.servicos||[]).map(servNome).join(" ou ")+(l.trechoId||l.frente?" neste local":"")};
-  var ab=acoesAbertas();
-  var ncAb=F.filter(function(f){ return ab[f.id]; });
-  if(ncAb.length) return {st:R.trava?"retido":"livre",txt:"Retido até correção da NC ("+ncAb.length+" FVS)",fvs:F};
-  return {st:"apto",txt:"FVS conforme ("+F.length+")",fvs:F}; }
-var ST={apto:["Apto a medir","#0A9E6C"],livre:["Apto (sem trava)","#107DE0"],semfvs:["Falta FVS","#D97706"],retido:["Retido · NC aberta","#DC2626"],medido:["Medido","#7c3aed"],boletim:["Em boletim","#475569"]};
+function situacao(l,c){ c=c||acharC(l.contratoId); var it=item(c,l.itemId);
+  if(!it) return {st:"apto",txt:"Item removido do contrato"};
+  return {st:"apto",txt:"Lançado, a medir"}; }
+var ST={apto:["A medir","#0A9E6C"],livre:["Apto (sem trava)","#107DE0"],semfvs:["Falta FVS","#D97706"],retido:["Retido · NC aberta","#DC2626"],medido:["Medido","#7c3aed"],boletim:["Em boletim","#475569"]};
 function stLanc(l,c){ if(l.boletimId){ var b=vivos(state.medBoletins).find(function(x){ return x.id===l.boletimId; }); if(b) return b.status==="rascunho"?{st:"boletim",txt:"No boletim nº "+b.numero+" (rascunho)"}:{st:"medido",txt:"Medido no boletim nº "+b.numero}; } return situacao(l,c); }
 
 // ───────── tela principal ─────────
 window.mgiMedicao=function(cid){ if(cid) CUR=cid; var L=contratos(), c=contrato();
   if(!L.length){ return modal('<h3>📏 Medição de serviços</h3><p class="md-sub">'+E(obraNm(obraId())||"Obra atual")+'</p>'+
-    '<div class="md-vazio"><b>Nenhum contrato de medição nesta obra.</b><span>Suba a planilha contratual (Excel ou PDF) e o documento de critérios de medição do contrato. A IA liga cada item ao seu critério e às FVS que comprovam a execução.</span></div>'+
+    '<div class="md-vazio"><b>Nenhum contrato de medição nesta obra.</b><span>Suba a planilha contratual (Excel ou PDF) e o documento de critérios de medição do contrato. A IA liga cada item ao seu critério de medição.</span></div>'+
     (ro()?'':'<div class="md-grid"><button onclick="mgiMedNovo()">➕ Novo contrato</button><button onclick="mgiMedCopiarObra()">📋 Copiar de outra obra</button></div>')+
     '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFechar()">Fechar</button></div>'); }
   var R=regras(c), V=valorContr(c), med=medidoPorItem(c), lan=lancadoPorItem(c), vMed=0, vApto=0, vRet=0, alertas=[];
@@ -10015,14 +10010,14 @@ window.mgiMedicao=function(cid){ if(cid) CUR=cid; var L=contratos(), c=contrato(
   modal('<h3>📏 Medição de serviços</h3><p class="md-sub">'+E(obraNm(obraId())||"Obra atual")+'</p>'+
    (L.length>1?'<div class="md-chips">'+L.map(function(x){ return '<button class="'+(x.id===c.id?"on":"")+'" onclick="mgiMedicao(\''+x.id+'\')">'+E(nomeContrato(x))+'</button>'; }).join("")+'</div>':'')+
    '<div class="md-cab"><b>'+E(nomeContrato(c))+'</b><span>'+E([c.contratante,c.numero?"Contrato "+c.numero:"",(c.itens||[]).length+" itens",c.critAprovado?"critérios aprovados":"critérios a revisar"].filter(Boolean).join(" · "))+'</span></div>'+
-   '<div class="md-kpi"><div><b>'+fr(V)+'</b><span>contratado</span></div><div><b>'+fr(vMed)+'</b><span>medido · '+fq(pct(vMed,V),1)+'%</span></div><div class="ok"><b>'+fr(vApto)+'</b><span>apto a medir</span></div><div class="ret"><b>'+fr(vRet)+'</b><span>retido / falta FVS</span></div></div>'+
+   '<div class="md-kpi"><div><b>'+fr(V)+'</b><span>contratado</span></div><div><b>'+fr(vMed)+'</b><span>medido · '+fq(pct(vMed,V),1)+'%</span></div><div class="ok"><b>'+fr(vApto)+'</b><span>lançado a medir</span></div></div>'+
    '<div class="md-bar"><i style="width:'+Math.min(100,pct(vMed,V))+'%"></i><i class="ap" style="width:'+Math.min(100-Math.min(100,pct(vMed,V)),pct(vApto,V))+'%"></i></div>'+
    (alertas.length?'<div class="md-alerta">'+alertas.slice(0,6).join("<br>")+(alertas.length>6?'<br>+'+(alertas.length-6)+' itens':'')+'</div>':'')+
    (!c.critAprovado&&!ro()?'<div class="md-aviso">Revise e aprove os critérios de medição dos itens para liberar o boletim. <a href="#" onclick="mgiMedItens();return false">Revisar agora</a></div>':'')+
    '<div class="md-grid">'+
     (ro()?'':'<button class="md-pri" onclick="mgiMedLancar()">➕ Lançar medição<small>quantidade, memória de cálculo e foto</small></button>')+
     '<button onclick="mgiMedItens()">📋 Itens e critérios<small>'+(c.itens||[]).length+' itens</small></button>'+
-    '<button onclick="mgiMedLancs()">🧾 Lançamentos<small>'+lancs(c).length+' · '+(sts.retido||0)+' retidos</small></button>'+
+    '<button onclick="mgiMedLancs()">🧾 Lançamentos<small>'+lancs(c).length+' lançamento(s)</small></button>'+
     '<button onclick="mgiMedBoletins()">📑 Boletins<small>'+boletins(c).length+(bAb?' · '+bAb+' com a fiscalização':'')+'</small></button>'+
     '<button onclick="mgiMedCurva()">📈 Curva S<small>previsto × realizado</small></button>'+
     '<button onclick="mgiMedMapa()">🗺️ Mapa da medição<small>trechos por situação</small></button>'+
@@ -10036,7 +10031,7 @@ window.mgiMedicao=function(cid){ if(cid) CUR=cid; var L=contratos(), c=contrato(
 // ───────── novo contrato ─────────
 var NV=null;
 window.mgiMedNovo=function(){ if(ro()) return; var cli=contratos().filter(function(x){ return x.tipo!=="sub"; });
-  NV={id:uid("mc"),obraId:obraId(),tipo:"cliente",nome:"",contratante:"",numero:"",subNome:"",dataIni:hoje(),dataFim:"",itens:[],regras:{trava:true,bloquearAcima:true,exigeFoto:false,alertaPct:90},previsto:{},criadoEm:agora(),criadoPor:quem()};
+  NV={id:uid("mc"),obraId:obraId(),tipo:"cliente",nome:"",contratante:"",numero:"",subNome:"",dataIni:hoje(),dataFim:"",itens:[],regras:{trava:false,bloquearAcima:true,exigeFoto:false,alertaPct:90},previsto:{},criadoEm:agora(),criadoPor:quem()};
   modal('<h3>➕ Novo contrato de medição</h3>'+
    '<label>Tipo<select id="mn-tipo" onchange="document.getElementById(\'mn-sub\').style.display=this.value===\'sub\'?\'\':\'none\'"><option value="cliente">Contrato com o cliente (contratante)</option><option value="sub">Subempreiteiro (medição a pagar)</option></select></label>'+
    '<div id="mn-sub" style="display:none"><label>Subempreiteiro<input id="mn-subn" placeholder="Nome da empresa"></label>'+(cli.length?'<label class="md-ck"><input type="checkbox" id="mn-cop" checked> Copiar os itens do contrato "'+E(nomeContrato(cli[0]))+'" (preços zerados para você ajustar)</label>':'')+'</div>'+
@@ -10054,7 +10049,7 @@ window.mgiMedNovoOk=function(){ var g=function(i){ return (document.getElementBy
 
 // copiar de outra obra
 window.mgiMedCopiarObra=function(){ if(ro()) return; var o=obraId(); var L=vivos(state.medContratos).filter(function(x){ return (x.obraId||null)!==o; });
-  modal('<h3>📋 Copiar contrato de outra obra</h3><p class="md-sub">Itens, critérios, vínculo com as FVS e regras vêm juntos. Lançamentos e boletins não são copiados.</p>'+
+  modal('<h3>📋 Copiar contrato de outra obra</h3><p class="md-sub">Itens, critérios e regras vêm juntos. Lançamentos e boletins não são copiados.</p>'+
    (L.length?'<div class="rg-lista">'+L.map(function(x){ return '<div class="rg-it" onclick="mgiMedCopiarOk(\''+x.id+'\')"><div class="rg-tx"><span class="rg-tp">'+E(obraNm(x.obraId)||"Outra obra")+'</span><b>'+E(nomeContrato(x))+'</b><span>'+(x.itens||[]).length+' itens'+(x.contratante?' · '+E(x.contratante):'')+'</span></div></div>'; }).join("")+'</div>':'<p class="pi-nada">Nenhum contrato de medição em outras obras.</p>')+
    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button></div>'); };
 window.mgiMedCopiarOk=function(id){ var b=acharC(id); if(!b) return; var n=JSON.parse(JSON.stringify(b)); n.id=uid("mc"); n.obraId=obraId(); n.previsto={}; n.criadoEm=agora(); n.criadoPor=quem(); n.copiadoDe={obra:obraNm(b.obraId),contrato:b.nome}; n.itens=(n.itens||[]).map(function(i){ i.id=uid("mi"); return i; }); gravar("medContratos",n); CUR=n.id; log("Copiou contrato de medição",n.nome+" de "+obraNm(b.obraId)); salvar(); toast("✅ Contrato copiado. Confira as quantidades desta obra."); mgiMedItens(); };
@@ -10093,7 +10088,7 @@ function impPrevia(){ var a=IMP.abas[IMP.sel], L=a.itens, tot=L.reduce(function(
 window.mgiMedImpAba=function(i){ IMP.sel=+i; impPrevia(); };
 window.mgiMedImpOk=function(){ var c=contrato(); var L=IMP.abas[IMP.sel].itens; c.itens=c.itens||[]; var nov=0, at=0;
   L.forEach(function(i){ var ex=i.codigo&&c.itens.find(function(x){ return x.codigo&&norm(x.codigo)===norm(i.codigo)&&norm(x.desc).slice(0,25)===norm(i.desc).slice(0,25); }); if(ex){ ex.desc=i.desc; ex.un=i.un; ex.qtd=i.qtd; if(i.pu) ex.pu=i.pu; ex.grupo=i.grupo; at++; } else { c.itens.push(i); nov++; } });
-  c.planilha={arquivo:IMP.arquivo,em:agora(),por:quem()}; c.critAprovado=null; sugerirServicosLocal(c); gravar("medContratos",c); log("Importou planilha contratual",c.nome+" · "+nov+" itens novos"); salvar(); IMP=null;
+  c.planilha={arquivo:IMP.arquivo,em:agora(),por:quem()}; c.critAprovado=null; gravar("medContratos",c); log("Importou planilha contratual",c.nome+" · "+nov+" itens novos"); salvar(); IMP=null;
   toast("✅ "+nov+" itens importados"+(at?" e "+at+" atualizados":"")+"."); mgiMedCriterios(); };
 window.mgiMedImpPDF=async function(){ var f=await escolherArquivo(".pdf"); if(!f) return; aguarde("Lendo o PDF...");
   try{ var buf=await lerArquivo(f); var T=await textoPDF(buf,60); var blocos=[], cur="";
@@ -10135,10 +10130,10 @@ function melhoresBlocos(B,i,n){ var t=toks(i.desc), cod=norm(i.codigo); return B
 async function critMapear(){ var c=contrato(); var B=blocosCrit(CRIT_TXT.pags); var its=(c.itens||[]).filter(function(i){ return !i.criterioAprovado; }); var lote=8, feitos=0, achou=0;
   try{
     for(var k=0;k<its.length;k+=lote){ var parte=its.slice(k,k+lote); aguarde("A IA está ligando os critérios aos itens ("+Math.min(k+lote,its.length)+" de "+its.length+")...");
-      var corpo=parte.map(function(i,ix){ var mb=melhoresBlocos(B,i,3); var cs=candServicos(i.desc,6); return "ITEM "+ix+" | código: "+(i.codigo||"-")+" | "+i.desc+" | unidade: "+i.un+"\nTRECHOS DO DOCUMENTO:\n"+(mb.length?mb.map(function(b){ return "[pág. "+b.p+"] "+b.t.slice(0,1100); }).join("\n---\n"):"(nenhum trecho encontrado)")+"\nFVS POSSÍVEIS: "+(cs.length?cs.map(function(s){ return s.id+"="+s.nome; }).join("; "):"(nenhuma)"); }).join("\n\n=====\n\n");
-      var r=await ia("MED_CRITERIO. Você é engenheiro de medição de obras de saneamento e construção civil no Brasil. Para cada ITEM abaixo, escreva o CRITÉRIO DE MEDIÇÃO (como é medido e pago: unidade, o que se mede, o que inclui e o que se desconta) em até 3 frases curtas, usando SOMENTE o que está nos TRECHOS DO DOCUMENTO daquele item. Não use conhecimento próprio nem invente regra; se os trechos não tratam do item, devolva criterio vazio. Em ref, cite a página (ex.: pág. 12, subitem 4.3). Em fvs, escolha de 0 a 2 ids da lista FVS POSSÍVEIS que comprovam a execução do item (só se forem do mesmo serviço; senão lista vazia).\n\n"+corpo+"\n\nResponda SOMENTE com JSON: {\"itens\":[{\"i\":0,\"criterio\":\"\",\"ref\":\"\",\"fvs\":[]}]}",2600);
+      var corpo=parte.map(function(i,ix){ var mb=melhoresBlocos(B,i,3); var cs=candServicos(i.desc,6); return "ITEM "+ix+" | código: "+(i.codigo||"-")+" | "+i.desc+" | unidade: "+i.un+"\nTRECHOS DO DOCUMENTO:\n"+(mb.length?mb.map(function(b){ return "[pág. "+b.p+"] "+b.t.slice(0,1100); }).join("\n---\n"):"(nenhum trecho encontrado)"); }).join("\n\n=====\n\n");
+      var r=await ia("MED_CRITERIO. Você é engenheiro de medição de obras de saneamento e construção civil no Brasil. Para cada ITEM abaixo, escreva o CRITÉRIO DE MEDIÇÃO (como é medido e pago: unidade, o que se mede, o que inclui e o que se desconta) em até 3 frases curtas, usando SOMENTE o que está nos TRECHOS DO DOCUMENTO daquele item. Não use conhecimento próprio nem invente regra; se os trechos não tratam do item, devolva criterio vazio. Em ref, cite a página (ex.: pág. 12, subitem 4.3).\n\n"+corpo+"\n\nResponda SOMENTE com JSON: {\"itens\":[{\"i\":0,\"criterio\":\"\",\"ref\":\"\"}]}",2600);
       var j={}; try{ j=lerJSON(r); }catch(e){ j={itens:[]}; }
-      (j.itens||[]).forEach(function(x){ var it=parte[+x.i]; if(!it) return; if(x.criterio&&String(x.criterio).trim()){ it.criterio=String(x.criterio).trim().slice(0,900); it.critRef=String(x.ref||"").slice(0,120); it.critIA=true; achou++; } if(Array.isArray(x.fvs)&&x.fvs.length){ var ok=x.fvs.filter(function(id){ return typeof SERVICOS!=="undefined"&&SERVICOS.some(function(s){ return s.id===id; }); }).slice(0,2); if(ok.length){ it.servicos=ok; it.servAuto=true; } } });
+      (j.itens||[]).forEach(function(x){ var it=parte[+x.i]; if(!it) return; if(x.criterio&&String(x.criterio).trim()){ it.criterio=String(x.criterio).trim().slice(0,900); it.critRef=String(x.ref||"").slice(0,120); it.critIA=true; achou++; } });
       feitos+=parte.length; }
     c.critDoc={nome:CRIT_TXT.nome,paginas:CRIT_TXT.paginas,em:agora(),por:quem()}; c.critAprovado=null; gravar("medContratos",c); log("Leu critérios de medição",c.nome+" · "+CRIT_TXT.nome); salvar(); CRIT_TXT=null;
     toast("✅ Critério encontrado para "+achou+" de "+feitos+" itens. Revise e aprove."); mgiMedItens(); }
@@ -10147,13 +10142,13 @@ async function critMapear(){ var c=contrato(); var B=blocosCrit(CRIT_TXT.pags); 
 // ───────── itens: revisão e aprovação ─────────
 var IBUSCA="", IFILT="todos";
 window.mgiMedItens=function(){ var c=contrato(); if(!c) return mgiMedicao(); var med=medidoPorItem(c), lan=lancadoPorItem(c), R=regras(c); var q=norm(IBUSCA);
-  var L=(c.itens||[]).filter(function(i){ if(q&&norm([i.codigo,i.desc,i.grupo,i.criterio].join(" ")).indexOf(q)<0) return false; if(IFILT==="semcrit") return !i.criterio; if(IFILT==="semfvs") return !(i.servicos||[]).length; if(IFILT==="alerta") return num(i.qtd)>0&&num(lan[i.id])/num(i.qtd)*100>=R.alertaPct; return true; });
+  var L=(c.itens||[]).filter(function(i){ if(q&&norm([i.codigo,i.desc,i.grupo,i.criterio].join(" ")).indexOf(q)<0) return false; if(IFILT==="semcrit") return !i.criterio; if(IFILT==="alerta") return num(i.qtd)>0&&num(lan[i.id])/num(i.qtd)*100>=R.alertaPct; return true; });
   var g="";
   modal('<h3>📋 Itens e critérios</h3><p class="md-sub">'+E(nomeContrato(c))+(c.critAprovado?' · ✅ aprovados por '+E(c.critAprovado.por)+' em '+dhBR(c.critAprovado.em):' · aguardando aprovação')+'</p>'+
    '<input class="rg-busca" type="search" placeholder="Buscar item, código ou critério" value="'+E(IBUSCA)+'" onchange="mgiMedIBusca(this.value)">'+
-   '<div class="md-chips">'+[["todos","Todos"],["semcrit","Sem critério"],["semfvs","Sem FVS"],["alerta","Perto do limite"]].map(function(f){ return '<button class="'+(IFILT===f[0]?"on":"")+'" onclick="mgiMedIFilt(\''+f[0]+'\')">'+f[1]+'</button>'; }).join("")+'</div>'+
+   '<div class="md-chips">'+[["todos","Todos"],["semcrit","Sem critério"],["alerta","Perto do limite"]].map(function(f){ return '<button class="'+(IFILT===f[0]?"on":"")+'" onclick="mgiMedIFilt(\''+f[0]+'\')">'+f[1]+'</button>'; }).join("")+'</div>'+
    '<div class="rg-lista">'+L.map(function(i){ var h=""; if(i.grupo&&i.grupo!==g){ g=i.grupo; h='<div class="md-grp">'+E(i.grupo)+'</div>'; } var p=num(i.qtd)>0?num(lan[i.id])/num(i.qtd)*100:0;
-     return h+'<div class="rg-it md-it" style="border-left-color:'+(i.criterio?((i.servicos||[]).length?"var(--green)":"#107DE0"):"#D97706")+'" onclick="mgiMedItemForm(\''+i.id+'\')"><div class="rg-tx"><span class="rg-tp">'+E(i.codigo||"s/ código")+' · '+E(i.un)+' · '+fq(i.qtd)+(i.pu?' × '+fr(i.pu):'')+(i.tipo==="evento"?' · por evento':'')+'</span><b>'+E(i.desc)+'</b><span>'+(i.criterio?'📐 '+E(String(i.criterio).slice(0,150))+(String(i.criterio).length>150?'…':''):'<em>Sem critério de medição</em>')+'</span><span>'+((i.servicos||[]).length?'✅ FVS: '+E((i.servicos||[]).map(servNome).join(", ")):'⚪ Sem FVS vinculada')+'</span>'+
+     return h+'<div class="rg-it md-it" style="border-left-color:'+(i.criterio?"var(--green)":"#D97706")+'" onclick="mgiMedItemForm(\''+i.id+'\')"><div class="rg-tx"><span class="rg-tp">'+E(i.codigo||"s/ código")+' · '+E(i.un)+' · '+fq(i.qtd)+(i.pu?' × '+fr(i.pu):'')+(i.tipo==="evento"?' · por evento':'')+'</span><b>'+E(i.desc)+'</b><span>'+(i.criterio?'📐 '+E(String(i.criterio).slice(0,150))+(String(i.criterio).length>150?'…':''):'<em>Sem critério de medição</em>')+'</span>'+
        '<div class="md-mini"><i style="width:'+Math.min(100,pct(num(med[i.id]),num(i.qtd)))+'%"></i><i class="ap" style="width:'+Math.max(0,Math.min(100,p)-Math.min(100,pct(num(med[i.id]),num(i.qtd))))+'%"></i></div><span>Lançado '+fq(lan[i.id]||0)+' ('+fq(p,1)+'%) · medido '+fq(med[i.id]||0)+' · saldo '+fq(num(i.qtd)-num(med[i.id]))+'</span></div></div>'; }).join("")+(L.length?'':'<p class="pi-nada">Nenhum item.</p>')+'</div>'+
    (ro()?'':'<div class="md-grid md-g2"><button onclick="mgiMedItemForm()">➕ Novo item</button><button onclick="mgiMedCriterios()">📄 Ler critérios com a IA</button></div><div class="md-grid md-g2"><button onclick="mgiMedImportar()">📥 Importar planilha</button><button onclick="mgiMedBibSalvar()">📚 Salvar na biblioteca</button></div>')+
    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(ro()||c.critAprovado?'':'<button class="ac5-save" onclick="mgiMedAprovarCrit()">Aprovar critérios</button>')+'</div>'); };
@@ -10167,7 +10162,6 @@ window.mgiMedItemForm=function(id){ var c=contrato(); var i=id&&item(c,id); IT=i
    '<label>Descrição<textarea id="mi-desc" rows="2"'+dis+'>'+E(IT.desc)+'</textarea></label>'+
    '<div class="fm-g3"><label>Unidade<input id="mi-un" value="'+E(IT.un)+'"'+dis+'></label><label>Qtd. contratada<input id="mi-qtd" inputmode="decimal" value="'+E(fq(IT.qtd))+'"'+dis+'></label><label>Preço unitário<input id="mi-pu" inputmode="decimal" value="'+(IT.pu?E(fq(IT.pu,2)):"")+'"'+dis+'></label></div>'+
    '<label>Critério de medição'+(IT.critRef?' <small>('+E(IT.critRef)+')</small>':'')+'<textarea id="mi-crit" rows="4" placeholder="Como o item é medido e pago, conforme o contrato"'+dis+'>'+E(IT.criterio)+'</textarea></label>'+
-   '<div class="pet-s"><b>FVS que comprovam a execução</b><div class="md-svc">'+(IT.servicos||[]).map(function(s){ return '<label><input type="checkbox" class="mi-svc" value="'+E(s)+'" checked'+dis+'> '+E(servNome(s))+'</label>'; }).join("")+cs.map(function(s){ return '<label class="sug"><input type="checkbox" class="mi-svc" value="'+E(s.id)+'"'+dis+'> '+E(s.nome)+'</label>'; }).join("")+'</div>'+(ro()?'':'<select id="mi-svc-add"><option value="">+ Outra FVS...</option>'+(typeof SERVICOS!=="undefined"?SERVICOS.map(function(s){ return '<option value="'+s.id+'">'+E(s.nome)+'</option>'; }).join(""):"")+'</select>')+'</div>'+
    '<label>Forma de medição<select id="mi-tipo" onchange="document.getElementById(\'mi-ev\').style.display=this.value===\'evento\'?\'\':\'none\'"'+dis+'><option value="qtd"'+(IT.tipo!=="evento"?" selected":"")+'>Por quantidade executada</option><option value="evento"'+(IT.tipo==="evento"?" selected":"")+'>Por evento ou etapa (% do item)</option></select></label>'+
    '<div id="mi-ev" style="'+(IT.tipo==="evento"?"":"display:none")+'"><label>Eventos (um por linha: nome | % do item)<textarea id="mi-evs" rows="4" placeholder="Escavação e assentamento | 60\nReaterro | 25\nRecomposição | 15"'+dis+'>'+E((IT.eventos||[]).map(function(e){ return e.nome+" | "+e.pct; }).join("\n"))+'</textarea></label></div>'+
    '<label class="md-ck"><input type="checkbox" id="mi-foto"'+(IT.exigeFoto?" checked":"")+dis+'> Exigir foto no lançamento deste item</label>'+
@@ -10175,7 +10169,6 @@ window.mgiMedItemForm=function(id){ var c=contrato(); var i=id&&item(c,id); IT=i
 window.mgiMedItemSalvar=function(){ var c=contrato(); var g=function(i){ return (document.getElementById(i)||{}).value||""; };
   IT.codigo=g("mi-cod").trim(); IT.grupo=g("mi-grp").trim(); IT.desc=g("mi-desc").trim(); IT.un=g("mi-un").trim()||"un"; IT.qtd=num(g("mi-qtd")); IT.pu=num(g("mi-pu"));
   var cr=g("mi-crit").trim(); if(cr!==IT.criterio){ IT.criterio=cr; IT.critIA=false; } IT.tipo=g("mi-tipo")==="evento"?"evento":"qtd"; IT.exigeFoto=!!(document.getElementById("mi-foto")||{}).checked;
-  IT.servicos=[].slice.call(document.querySelectorAll(".mi-svc:checked")).map(function(x){ return x.value; }); var ad=g("mi-svc-add"); if(ad&&IT.servicos.indexOf(ad)<0) IT.servicos.push(ad); IT.servAuto=false;
   IT.eventos=g("mi-evs").split("\n").map(function(l){ var p=l.split("|"); return {nome:(p[0]||"").trim(),pct:num(p[1])}; }).filter(function(e){ return e.nome&&e.pct>0; });
   if(!IT.desc){ alert("Informe a descrição."); return; } if(IT.tipo==="evento"){ var s=IT.eventos.reduce(function(a,e){ return a+e.pct; },0); if(Math.abs(s-100)>0.01){ alert("A soma dos eventos deve dar 100% (está em "+fq(s,2)+"%)."); return; } }
   var nv=IT.novo; delete IT.novo; c.itens=c.itens||[]; var k=c.itens.findIndex(function(x){ return x.id===IT.id; }); if(k>=0) c.itens[k]=IT; else c.itens.push(IT); if(c.critAprovado&&!nv) c.critAlterado={por:quem(),em:agora(),item:IT.codigo||IT.desc};
@@ -10219,9 +10212,8 @@ function lcRender(){ var c=acharC(LC.contratoId)||contrato(); var it=item(c,LC.i
    '<div class="fm-g2"><label>Quantidade'+(it?' ('+E(it.un)+')':'')+'<input id="lc-qtd" inputmode="decimal" value="'+E(LC.qtd===""?"":fq(LC.qtd))+'"'+(it&&it.tipo==="evento"?" readonly":"")+'></label><label>Executado por<select id="lc-exec"><option value="">Equipe própria</option>'+subs.map(function(s){ return '<option value="'+s.id+'"'+(LC.executor===s.id?" selected":"")+'>'+E(s.subNome||s.nome)+'</option>'; }).join("")+'</select></label></div>'+
    '<label>Memória / observação<textarea id="lc-mem" rows="2" placeholder="Ex.: PV-03 a PV-04, 62,4 m (eixo a eixo)">'+E(LC.memoria)+'</textarea></label>'+
    '<div class="pet-s"><b>Fotos'+((R.exigeFoto||(it&&it.exigeFoto))?' (obrigatória)':'')+'</b><div class="md-fotos">'+(LC.fotos||[]).map(function(f,ix){ return '<span><img src="'+E(typeof f==="string"?f:"")+'"><button onclick="mgiMedFotoDel('+ix+')">✕</button></span>'; }).join("")+'<button class="md-addf" onclick="mgiMedFoto()">📷</button></div></div>'+
-   (it?'<div class="md-st" id="lc-st"></div>':'')+
    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button>'+(vivos(state.medLanc).some(function(x){ return x.id===LC.id; })?'<button class="ac5-cancel" onclick="mgiMedLcExcluir()">Excluir</button>':'')+'<button class="ac5-save" onclick="mgiMedLcSalvar()">Salvar</button></div>');
-  if(it){ var s=situacao(lcLer(true),c); var el=document.getElementById("lc-st"); if(el) el.innerHTML='<i style="background:'+ST[s.st][1]+'"></i><b>'+ST[s.st][0]+'</b><span>'+E(s.txt)+'</span>'; } }
+  }
 function calcCampos(){ var k=(LC.calc||{}).tipo; if(!k) return ""; var v=LC.calc||{}, f=function(id,rot){ return '<label>'+rot+'<input id="cc-'+id+'" inputmode="decimal" value="'+E(v[id]==null?"":v[id])+'" oninput="mgiMedCalc()"></label>'; };
   if(k==="m") return '<div class="fm-g2">'+f("c","Comprimento (m)")+f("x","Desconto (m)")+'</div>'; if(k==="a") return '<div class="fm-g3">'+f("c","Comprimento (m)")+f("l","Largura (m)")+f("x","Desconto (m²)")+'</div>'; if(k==="v") return '<div class="fm-g3">'+f("c","Comprimento (m)")+f("l","Largura (m)")+f("p","Profund. (m)")+'</div>'; return '<div class="fm-g2">'+f("n","Quantidade (un)")+'</div>'; }
 function lcLer(semAlert){ var g=function(i){ var e=document.getElementById(i); return e?e.value:undefined; }; ["data","frente"].forEach(function(k){ var v=g("lc-"+k); if(v!==undefined) LC[k]=v; }); var q=g("lc-qtd"); if(q!==undefined) LC.qtd=q===""?"":num(q); var m=g("lc-mem"); if(m!==undefined) LC.memoria=m; var x=g("lc-exec"); if(x!==undefined) LC.executor=x; var t=g("lc-tr"); if(t!==undefined) LC.trechoId=t; ["c","l","p","x","n"].forEach(function(k){ var v=g("cc-"+k); if(v!==undefined) LC.calc[k]=v; }); return LC; }
@@ -10243,7 +10235,7 @@ window.mgiMedLcSalvar=function(){ lcLer(); var c=acharC(LC.contratoId), it=item(
   LC.qtd=num(LC.qtd); var nv=!vivos(state.medLanc).some(function(x){ return x.id===LC.id; }); gravar("medLanc",LC); log(nv?"Lançou medição":"Alterou medição",(it.codigo||"")+" "+String(it.desc).slice(0,50)+" · "+fq(LC.qtd)+" "+it.un);
   var gemeo=""; if(nv&&LC.executor){ var sc=acharC(LC.executor); var si=sc&&(sc.itens||[]).find(function(x){ return (x.base&&x.base===it.id)||(x.codigo&&it.codigo&&norm(x.codigo)===norm(it.codigo)); }); if(si){ var tw=JSON.parse(JSON.stringify(LC)); tw.id=uid("ml"); tw.contratoId=sc.id; tw.itemId=si.id; tw.executor=""; tw.gemeoDe=LC.id; tw.fotos=(LC.fotos||[]).slice(); gravar("medLanc",tw); gemeo=" Também lançado no contrato de "+(sc.subNome||sc.nome)+"."; } }
   salvar(); var p=num(it.qtd)>0?tot/num(it.qtd)*100:0; var s=situacao(LC,c);
-  toast((s.st==="retido"?"🔴 Salvo, mas retido: ":s.st==="semfvs"?"🟠 Salvo. Falta FVS: ":"✅ Lançamento salvo. ")+(s.st==="apto"||s.st==="livre"?"":E(s.txt)+".")+(p>=R.alertaPct?" ⚠️ Item com "+fq(p,1)+"% do contratado.":"")+gemeo);
+  toast("✅ Lançamento salvo."+(p>=R.alertaPct?" ⚠️ Item com "+fq(p,1)+"% do contratado.":"")+gemeo);
   mgiMedicao(); };
 window.mgiMedLcExcluir=function(){ if(LC.boletimId){ alert("Retire o lançamento do boletim antes de excluir."); return; } if(!confirm("Excluir este lançamento?")) return; state.medLanc=(state.medLanc||[]).filter(function(x){ return x.id!==LC.id; }); lapide(LC.id); salvar(); mgiMedLancs(); };
 
@@ -10269,7 +10261,7 @@ window.mgiMedBolNovo=function(){ var c=contrato(); if(!c.critAprovado){ if(!conf
   var B=boletins(c); if(B.some(function(b){ return b.status==="rascunho"; })){ alert("Já existe um boletim em rascunho. Conclua ou exclua antes de abrir outro."); return; }
   var ult=B[B.length-1]; var ini=ult?new Date(Date.parse(ult.fim)+864e5).toISOString().slice(0,10):(c.dataIni||hoje().slice(0,8)+"01"); var d=new Date(); var fim=new Date(d.getFullYear(),d.getMonth()+1,0); fim=new Date(fim-fim.getTimezoneOffset()*6e4).toISOString().slice(0,10); if(fim<ini) fim=hoje();
   modal('<h3>➕ Novo boletim de medição</h3><p class="md-sub">'+E(nomeContrato(c))+' · boletim nº '+((ult?ult.numero:0)+1)+'</p><div class="fm-g2"><label>De<input type="date" id="bn-ini" value="'+ini+'"></label><label>Até<input type="date" id="bn-fim" value="'+fim+'"></label></div>'+
-   '<p class="md-dica">Entram os lançamentos do período ainda não medidos. Os aptos (FVS conforme) entram no boletim; os retidos por NC ou sem FVS ficam listados à parte e voltam para o próximo boletim quando liberados.</p>'+
+   '<p class="md-dica">Entram no boletim todos os lançamentos do período ainda não medidos.</p>'+
    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedBoletins()">Voltar</button><button class="ac5-save" onclick="mgiMedBolCriar()">Montar boletim</button></div>'); };
 window.mgiMedBolCriar=function(){ var c=contrato(); var ini=document.getElementById("bn-ini").value, fim=document.getElementById("bn-fim").value; if(!ini||!fim||fim<ini){ alert("Período inválido."); return; }
   var B=boletins(c), ult=B[B.length-1]; var cand=lancs(c).filter(function(l){ return !l.boletimId&&String(l.data)<=fim; }); var apt=[], ret=[];
@@ -10382,7 +10374,7 @@ window.mgiMedPrevisto=function(){ var c=contrato(); var P=previsto(c);
 window.mgiMedPrevOk=function(){ var c=contrato(); var P={}, s=0; [].slice.call(document.querySelectorAll(".mp-p")).forEach(function(i){ var v=num(i.value); if(v>0){ P[i.dataset.m]=v; s+=v; } }); if(s&&Math.abs(s-100)>0.5&&!confirm("A soma está em "+fq(s,1)+"% (deveria ser 100%). Salvar assim mesmo?")) return; c.previsto=P; gravar("medContratos",c); salvar(); mgiMedCurva(); };
 
 // ───────── mapa da medição ─────────
-var MAPA=null, SM={medido:["Medido","#7c3aed"],apto:["Apto a medir","#0A9E6C"],retido:["Retido / falta FVS","#DC2626"],parcial:["Em boletim","#475569"],sem:["Sem lançamento","#94a3b8"]};
+var MAPA=null, SM={medido:["Medido","#7c3aed"],apto:["Apto a medir","#0A9E6C"],parcial:["Em boletim","#475569"],sem:["Sem lançamento","#94a3b8"]};
 function sitTrecho(c,t){ var L=lancs(c).filter(function(l){ return l.trechoId===t.id; }); if(!L.length) return "sem"; var s=L.map(function(l){ return stLanc(l,c).st; }); if(s.some(function(x){ return x==="retido"||x==="semfvs"; })) return "retido"; if(s.some(function(x){ return x==="apto"||x==="livre"; })) return "apto"; if(s.some(function(x){ return x==="boletim"; })) return "parcial"; return "medido"; }
 window.mgiMedMapa=async function(){ var c=contrato(); if(!c) return; var T=trechosObra(); var cont={}; T.forEach(function(t){ var s=sitTrecho(c,t); cont[s]=(cont[s]||0)+1; });
   modal('<h3>🗺️ Mapa da medição</h3><p class="md-sub">'+E(nomeContrato(c))+' · '+T.length+' trechos</p><div class="mp-leg">'+Object.keys(SM).map(function(k){ return '<button><i style="background:'+SM[k][1]+'"></i>'+SM[k][0]+' <b>'+(cont[k]||0)+'</b></button>'; }).join("")+'</div><div id="md-mapa" class="md-mapa"></div>'+
@@ -10396,7 +10388,7 @@ window.mgiMedMapa=async function(){ var c=contrato(); if(!c) return; var T=trech
 
 // ───────── relatório do mês ─────────
 window.mgiMedRelMes=function(mes){ var c=contrato(); if(!c) return; mes=mes||hoje().slice(0,7);
-  if(!document.getElementById("rm-mes")||arguments.length===0){ modal('<h3>📄 Relatório físico-financeiro do mês</h3><label>Mês<input type="month" id="rm-mes" value="'+mes+'"></label><p class="md-dica">Executado no mês por item, medido, acumulado, retidos por NC e curva S. Serve de anexo ao relatório mensal da qualidade.</p><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-save" onclick="mgiMedRelMesOk()">Gerar PDF</button></div>'); return; } };
+  if(!document.getElementById("rm-mes")||arguments.length===0){ modal('<h3>📄 Relatório físico-financeiro do mês</h3><label>Mês<input type="month" id="rm-mes" value="'+mes+'"></label><p class="md-dica">Executado no mês por item, medido, acumulado e curva S.</p><div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-save" onclick="mgiMedRelMesOk()">Gerar PDF</button></div>'); return; } };
 window.mgiMedRelMesOk=function(){ var c=contrato(), mes=(document.getElementById("rm-mes")||{}).value||hoje().slice(0,7); var fimMes=mes+"-31";
   var L=lancs(c), mm=L.filter(function(l){ return String(l.data).slice(0,7)===mes; }), ate=L.filter(function(l){ return String(l.data).slice(0,7)<=mes; });
   var med={}; boletins(c).forEach(function(b){ if(b.status==="rascunho"||String(b.fim)>fimMes) return; (b.linhas||[]).forEach(function(ln){ med[ln.itemId]=(med[ln.itemId]||0)+medidoLinha(b,ln); }); });
@@ -10405,7 +10397,7 @@ window.mgiMedRelMesOk=function(){ var c=contrato(), mes=(document.getElementById
     rows+='<tr><td>'+E(i.codigo||"")+'</td><td>'+E(i.desc)+'</td><td>'+E(i.un)+'</td><td class="n">'+fq(i.qtd)+'</td><td class="n">'+fq(qm)+'</td><td class="n">'+fq(qa)+'</td><td class="n">'+fq(pct(qa,num(i.qtd)),1)+'%</td><td class="n">'+fq(med[i.id]||0)+'</td></tr>'; });
   var ret=mm.filter(function(l){ var s=stLanc(l,c).st; return s==="retido"||s==="semfvs"; }); var S=serieCurva(c).filter(function(s){ return s.m<=mes; });
   abrirJanelaPDF(cabPDF("Relatório físico-financeiro · "+mesNome(mes),E(nomeContrato(c))+" · "+E(obraNm(c.obraId))+" · emitido em "+new Date().toLocaleDateString("pt-BR"))+
-   '<div class="k"><div><b>'+fr(vm)+'</b><span>Executado no mês</span></div><div><b>'+fr(va)+'</b><span>Executado acumulado · '+fq(pct(va,valorContr(c)),1)+'%</span></div><div><b>'+fr(vmed)+'</b><span>Medido acumulado · '+fq(pct(vmed,valorContr(c)),1)+'%</span></div><div><b>'+ret.length+'</b><span>Lançamentos retidos no mês</span></div></div>'+
+   '<div class="k"><div><b>'+fr(vm)+'</b><span>Executado no mês</span></div><div><b>'+fr(va)+'</b><span>Executado acumulado · '+fq(pct(va,valorContr(c)),1)+'%</span></div><div><b>'+fr(vmed)+'</b><span>Medido acumulado · '+fq(pct(vmed,valorContr(c)),1)+'%</span></div><div><b>'+mm.length+'</b><span>Lançamentos no mês</span></div></div>'+
    '<table><tr><th>Item</th><th>Descrição</th><th>Un</th><th>Contratado</th><th>No mês</th><th>Acumulado</th><th>%</th><th>Medido</th></tr>'+(rows||'<tr><td colspan="8">Sem execução lançada.</td></tr>')+'</table>'+
    (S.length?'<h2>Curva S</h2><div style="width:170mm">'+svgCurva(serieCurva(c),640,260)+'</div>':'')+
    (ret.length?'<h2>Retidos por qualidade</h2><table><tr><th>Data</th><th>Item</th><th>Local</th><th>Qtd.</th><th>Motivo</th></tr>'+ret.map(function(l){ var it=item(c,l.itemId)||{}; return '<tr><td>'+dBR(l.data)+'</td><td>'+E((it.codigo||"")+" "+String(it.desc||"").slice(0,60))+'</td><td>'+E([trechoNome(l.trechoId),l.frente].filter(Boolean).join(" · "))+'</td><td class="n">'+fq(l.qtd)+' '+E(it.un||"")+'</td><td>'+E(stLanc(l,c).txt)+'</td></tr>'; }).join("")+'</table>':'')+'</body></html>'); };
@@ -10417,7 +10409,7 @@ window.mgiMedConfig=function(){ var c=contrato(); if(!c||ro()) return; var R=reg
    '<div class="fm-g2"><label>Contratante<input id="cf-cont" value="'+E(c.contratante)+'"></label><label>Nº do contrato<input id="cf-num" value="'+E(c.numero)+'"></label></div>'+
    '<div class="fm-g2"><label>Início<input type="date" id="cf-ini" value="'+E(c.dataIni)+'"></label><label>Término<input type="date" id="cf-fim" value="'+E(c.dataFim)+'"></label></div>'+
    '<div class="pet-s"><b>Regras de medição</b>'+
-    '<label class="md-ck"><input type="checkbox" id="cf-trava"'+(R.trava?" checked":"")+'> Trava da qualidade: só mede com FVS conforme; NC aberta retém</label>'+
+    
     '<label class="md-ck"><input type="checkbox" id="cf-bloq"'+(R.bloquearAcima?" checked":"")+'> Bloquear lançamento acima da quantidade contratada</label>'+
     '<label class="md-ck"><input type="checkbox" id="cf-foto"'+(R.exigeFoto?" checked":"")+'> Exigir foto em todos os lançamentos</label>'+
     '<label>Avisar quando o item chegar a (%)<input id="cf-al" inputmode="decimal" value="'+fq(R.alertaPct)+'"></label></div>'+
@@ -10425,7 +10417,7 @@ window.mgiMedConfig=function(){ var c=contrato(); if(!c||ro()) return; var R=reg
    '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiMedicao()">Voltar</button><button class="ac5-cancel" onclick="mgiMedContratoExcluir()">Excluir contrato</button><button class="ac5-save" onclick="mgiMedConfigOk()">Salvar</button></div>'); };
 window.mgiMedConfigOk=function(){ var c=contrato(); var g=function(i){ return (document.getElementById(i)||{}).value; }, ck=function(i){ return !!(document.getElementById(i)||{}).checked; };
   c.nome=(g("cf-nome")||c.nome).trim(); if(g("cf-sub")!==undefined) c.subNome=g("cf-sub").trim(); c.contratante=(g("cf-cont")||"").trim(); c.numero=(g("cf-num")||"").trim(); c.dataIni=g("cf-ini")||""; c.dataFim=g("cf-fim")||"";
-  c.regras={trava:ck("cf-trava"),bloquearAcima:ck("cf-bloq"),exigeFoto:ck("cf-foto"),alertaPct:Math.min(100,Math.max(1,num(g("cf-al"))||90))}; gravar("medContratos",c); log("Alterou contrato de medição",c.nome); salvar(); toast("✅ Contrato salvo."); mgiMedicao(); };
+  c.regras={trava:false,bloquearAcima:ck("cf-bloq"),exigeFoto:ck("cf-foto"),alertaPct:Math.min(100,Math.max(1,num(g("cf-al"))||90))}; gravar("medContratos",c); log("Alterou contrato de medição",c.nome); salvar(); toast("✅ Contrato salvo."); mgiMedicao(); };
 window.mgiMedContratoExcluir=function(){ var c=contrato(); if(lancs(c).length||boletins(c).length){ alert("Este contrato tem lançamentos ou boletins. Exclua-os antes."); return; } if(!confirm("Excluir o contrato \""+c.nome+"\"?")) return; state.medContratos=(state.medContratos||[]).filter(function(x){ return x.id!==c.id; }); lapide(c.id); CUR=null; salvar(); mgiMedicao(); };
 
 // ───────── botão no Início e no menu de Relatórios ─────────
