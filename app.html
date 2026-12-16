@@ -4285,6 +4285,8 @@ function _empRender(){
   m.innerHTML=`<div class="fm-box"><h3>🏢 Dados da empresa</h3>
     <p style="margin:0;color:var(--muted);font-size:.82rem">Aparecem no cabeçalho de todos os PDFs e no carimbo das fotos.${admin?"":" Só o administrador pode alterar."}</p>
     <label>Logo da empresa</label>${prev(e.logo,"logo","Sem logo")}
+    <label>Área de atuação da empresa<select id="emp-escopo"${dis}>${[["","Selecione"],["saneamento","Saneamento (redes, adutoras, ETE, obras lineares)"],["edificacao","Edificações (residencial, comercial, industrial)"],["ambos","Saneamento e edificações"]].map(([v,n])=>`<option value="${v}"${(e.escopo||"")===v?" selected":""}>${n}</option>`).join("")}</select></label>
+    <p style="margin:-4px 0 4px;color:var(--muted);font-size:.76rem">O app mostra só as fichas e os controles da sua área.</p>
     <label>Razão social<input id="emp-razao" value="${acEsc(e.razao||"")}"${dis} placeholder="Consórcio SB Integra Tietê Pacote 25"></label>
     <div class="fm-g2"><label>CNPJ<input id="emp-cnpj" value="${acEsc(e.cnpj||"")}"${dis}></label><label>Contrato<input id="emp-contrato" value="${acEsc(e.contrato||"")}"${dis} placeholder="Contrato SABESP ME 71667790"></label></div>
     <label>E-mails para o resumo mensal automático <small>(separados por vírgula)</small><input id="emp-emails" value="${acEsc(e.emails||"")}"${dis} placeholder="gerente@obra.com.br, qualidade@obra.com.br"></label>
@@ -4295,7 +4297,7 @@ function _empRender(){
     <p style="margin:0;color:var(--muted);font-size:.76rem">Data, hora, obra e serviço sempre entram no carimbo. Fotos da galeria indicam a data do arquivo. Quando a obra tem logo próprio (consórcio), o carimbo leva o logo da obra e o da empresa.</p>
     <div class="ac5-acoes"><button class="ac5-cancel" onclick="document.getElementById('ficha-modal').remove()">${admin?"Cancelar":"Fechar"}</button>${admin?`<button class="ac5-save" onclick="_empSalvar()">Salvar</button>`:""}</div></div>`;
 }
-function _empLer(){ const g=id=>(document.getElementById(id)||{}).value; if(g("emp-razao")!==undefined){ _empEd.razao=g("emp-razao")||""; _empEd.cnpj=g("emp-cnpj")||""; _empEd.contrato=g("emp-contrato")||""; _empEd.emails=g("emp-emails")||""; } }
+function _empLer(){ const g=id=>(document.getElementById(id)||{}).value; if(g("emp-razao")!==undefined){ _empEd.razao=g("emp-razao")||""; _empEd.cnpj=g("emp-cnpj")||""; _empEd.contrato=g("emp-contrato")||""; _empEd.emails=g("emp-emails")||""; if(g("emp-escopo")!==undefined) _empEd.escopo=g("emp-escopo")||_empEd.escopo||""; } }
 async function _empLogo(inp,campo){ const f=inp.files&&inp.files[0]; if(!f) return; _empLer(); try{ const d=await _lerLogo(f); if(campo.startsWith("obra:")) _empEd._obras[campo.slice(5)].logo=d; else _empEd[campo]=d; }catch(e){ alert("Não foi possível ler a imagem."); } _empRender(); }
 function _empTirar(campo){ _empLer(); if(campo.startsWith("obra:")) _empEd._obras[campo.slice(5)].logo=""; else _empEd[campo]=""; _empRender(); }
 function _empSalvar(){
@@ -5344,7 +5346,7 @@ if ('serviceWorker' in navigator) {
 <script>
 // ===== v96: atualização automática do app em todos os aparelhos =====
 (function(){
-  var V=113; window.MGI_APP_V=V; var oculto=0, avisado=false;
+  var V=114; window.MGI_APP_V=V; var oculto=0, avisado=false;
   function rotulo(){ try{ var c=document.querySelector(".mgi-footer__copy"); if(c&&!/versão/.test(c.textContent)) c.textContent+=" · versão "+V; }catch(e){} }
   function guardar(){ try{ window.mgiGuardarTudo&&mgiGuardarTudo(); }catch(e){} try{ window.mgiDiarioGravarRascunho&&mgiDiarioGravarRascunho(); }catch(e){} try{ window.saveDiario&&state&&state.diarioAtual&&saveDiario(); }catch(e){} }
   function recarregar(){ guardar(); setTimeout(function(){ location.reload(); },700); }
@@ -10473,10 +10475,10 @@ function ppc(r){ var A=(r.ativ||[]).filter(function(a){ return a.desc; }); var a
 
 // ───────── hub ─────────
 var VER=null;
-window.mgiCampo=function(v){ if(v) VER=v; var o=obra(); var tipo=VER||(o&&o.tipoObra==="edificacao"?"edif":"san");
+window.mgiCampo=function(v){ if(v) VER=v; var o=obra(); var esc=((state.empresaCfg||{}).escopo)||""; var tipo=esc==="saneamento"?"san":esc==="edificacao"?"edif":(VER||(o&&o.tipoObra==="edificacao"?"edif":"san")); var abas=esc!=="saneamento"&&esc!=="edificacao";
   var ordem=tipo==="edif"?ORDEM_ED:ORDEM_SAN; var al=alertas();
-  modal('<h3>🏗️ Controles de obra</h3><p class="md-sub">'+E(obraNm(obraId())||"Obra atual")+(o&&!o.tipoObra&&!ro()?' · <a href="#" onclick="mgiCampoTipo();return false">definir tipo da obra</a>':'')+'</p>'+
-   '<div class="md-chips"><button class="'+(tipo==="san"?"on":"")+'" onclick="mgiCampo(\'san\')">🚰 Saneamento</button><button class="'+(tipo==="edif"?"on":"")+'" onclick="mgiCampo(\'edif\')">🏢 Edificações</button></div>'+
+  modal('<h3>🏗️ Controles de obra</h3><p class="md-sub">'+E(obraNm(obraId())||"Obra atual")+(abas&&o&&!o.tipoObra&&!ro()?' · <a href="#" onclick="mgiCampoTipo();return false">definir tipo da obra</a>':'')+(abas?'':' · '+(tipo==="edif"?"🏢 Edificações":"🚰 Saneamento"))+'</p>'+
+   (abas?'<div class="md-chips"><button class="'+(tipo==="san"?"on":"")+'" onclick="mgiCampo(\'san\')">🚰 Saneamento</button><button class="'+(tipo==="edif"?"on":"")+'" onclick="mgiCampo(\'edif\')">🏢 Edificações</button></div>':'')+
    (al.length?'<div class="md-alerta">'+al.slice(0,6).map(function(a){ return '<a href="#" onclick="mgiCampoAbrir(\''+a.f+'\',\''+a.id+'\');return false">'+(a.cor==="#DC2626"?"🔴":"🟠")+' '+E(T[a.f].curto)+': '+E(a.txt)+' · '+E(a.tit)+'</a>'; }).join("<br>")+(al.length>6?'<br>+ '+(al.length-6)+' alerta(s)':'')+'</div>':'')+
    '<div class="md-grid">'+ordem.map(function(k){ var t=T[k], n=daObra(state[t.lista]).length; var a=al.filter(function(x){ return x.f===k; }).length; return '<button onclick="mgiCampoLista(\''+k+'\')"><span>'+t.ic+' '+E(t.curto)+(a?' <i class="fc-bd">'+a+'</i>':'')+'</span><small>'+E(t.sub)+' · '+n+'</small></button>'; }).join("")+
     '<button onclick="mgiFornecedores()">🏭 Fornecedores<small>Nota pelas inspeções de recebimento e NCs</small></button></div>'+
@@ -10668,6 +10670,40 @@ setTimeout(function(){ var o=window.renderInicio; if(typeof o==="function"&&!o._
 .fc-at{border:1px solid var(--border2);border-radius:10px;padding:7px;margin:6px 0;display:flex;flex-direction:column;gap:5px;position:relative}.fc-at .fm-g2{gap:5px}.fc-x{position:absolute;top:4px;right:4px;border:0;background:transparent;color:var(--red);cursor:pointer}
 .fc-lib{font-size:.72rem;color:#7c3aed}
 </style>
+
+<script>
+// ═════════════════════════════════════════════════════════════════════════════
+// MGI PRO · v114: Área de atuação da empresa (saneamento, edificações ou os
+// dois). Com uma só área, o app mostra apenas as fichas e os controles dela.
+// ═════════════════════════════════════════════════════════════════════════════
+(function(){
+function esc(){ return ((state.empresaCfg||{}).escopo)||""; }
+function admin(){ return !!(window.MGI_USER&&window.MGI_USER.role==="admin"); }
+function demo(){ return /demo\.html/i.test(location.pathname); }
+function salvar(){ try{ if(typeof mgiSalvarLocal==="function") mgiSalvarLocal(); }catch(e){} try{ if(typeof syncNuvem==="function") syncNuvem(); }catch(e){} }
+function definir(v){ state.empresaCfg=Object.assign({},state.empresaCfg||{},{escopo:v,atualizadoEm:new Date().toISOString()}); salvar(); aplicar(); try{ if(typeof renderInicio==="function"&&state.currentModule==="inicio") renderInicio(); }catch(e){} }
+window.mgiEscopo=esc;
+// obras sem tipo recebem o tipo da área da empresa; FVS abre direto na categoria certa
+function aplicar(){ var e=esc(); if(e!=="saneamento"&&e!=="edificacao") { var cc=document.querySelector("#module-fvs .cat-cards"); if(cc) cc.style.display="flex"; return; }
+  var mud=false; (state.obras||[]).forEach(function(o){ if(o&&!o.tipoObra&&!(window.MGI_USER&&window.MGI_USER.role==="fiscal")){ o.tipoObra=e==="edificacao"?"edificacao":"linear"; o.atualizadoEm=new Date().toISOString(); mud=true; } }); if(mud) salvar();
+  var cat=e==="edificacao"?"construcao":"saneamento"; var cards=document.querySelector("#module-fvs .cat-cards"); if(cards) cards.style.display="none";
+  try{ if(typeof fvsCategoriaAtual!=="undefined"&&fvsCategoriaAtual!==cat&&typeof selectCategoria==="function") selectCategoria(cat); }catch(x){} }
+window.mgiEscopoAplicar=aplicar;
+window.mgiEscopoPerguntar=function(){ var m=document.getElementById("ficha-modal"); if(!m){ m=document.createElement("div"); m.id="ficha-modal"; document.body.appendChild(m); }
+  m.innerHTML='<div class="fm-box rg-box md-box"><h3>Sua empresa atua em</h3><p class="md-sub">O MGI PRO passa a mostrar só as fichas de verificação e os controles da sua área. Dá para mudar depois em Dados da empresa.</p>'+
+   '<div class="md-grid es-op"><button onclick="mgiEscopoOk(\'saneamento\')">🚰 Saneamento<small>redes, adutoras, ETE, obras lineares</small></button><button onclick="mgiEscopoOk(\'edificacao\')">🏢 Edificações<small>residencial, comercial, industrial</small></button><button onclick="mgiEscopoOk(\'ambos\')">🔀 Os dois<small>mostra tudo</small></button></div>'+
+   '<div class="ac5-acoes"><button class="ac5-cancel" onclick="mgiFechar()">Depois</button></div></div>'; };
+window.mgiEscopoOk=function(v){ definir(v); var m=document.getElementById("ficha-modal"); if(m) m.remove(); try{ mgiLog("Definiu a área de atuação",v); }catch(e){} };
+function conferir(){ if(esc()) { aplicar(); return; } var pend=""; try{ pend=localStorage.getItem("mgi_escopo_cadastro")||""; }catch(e){}
+  if(pend&&admin()){ try{ localStorage.removeItem("mgi_escopo_cadastro"); }catch(e){} definir(pend); return; }
+  if(admin()&&!demo()&&!sessionStorage.getItem("mgi_escopo_perguntado")&&!document.getElementById("ficha-modal")){ sessionStorage.setItem("mgi_escopo_perguntado","1"); mgiEscopoPerguntar(); } }
+setTimeout(function(){
+  if(typeof switchModule==="function"&&!switchModule._es){ var sm=switchModule; var w=function(m){ var r=sm.apply(this,arguments); try{ if(m==="fvs") aplicar(); }catch(e){} return r; }; w._es=1; w._fc=sm._fc; window.switchModule=w; try{ switchModule=w; }catch(e){} }
+  if(typeof window._empSalvar==="function"&&!window._empSalvar._es){ var es=window._empSalvar; var g=function(){ var r=es.apply(this,arguments); try{ aplicar(); }catch(e){} return r; }; g._es=1; window._empSalvar=g; }
+  aplicar(); setTimeout(conferir,7000); },220);
+})();
+</script>
+<style>.es-op{grid-template-columns:1fr!important}</style>
 
 <!-- MGI-MODULOS-FIM -->
 </body>

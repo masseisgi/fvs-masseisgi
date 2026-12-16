@@ -37,6 +37,10 @@
   .field label{display:block;font-size:.72rem;color:var(--muted);margin-bottom:6px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
   .field input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-size:.9rem;font-family:inherit}
   .field input:focus{outline:none;border-color:var(--cyan)}
+  .escopo-op{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .escopo-op button{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 6px;color:var(--text);font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:1.2rem}
+  .escopo-op button b{font-size:.82rem}.escopo-op button span{font-size:.68rem;opacity:.7;text-align:center}
+  .escopo-op button.on{border-color:transparent;background:linear-gradient(135deg,#14CE8D,#107DE0);color:#fff}
   .btn-primary{width:100%;background:var(--grad);color:#fff;border:none;border-radius:10px;padding:14px;font-weight:800;font-size:.9rem;cursor:pointer;font-family:inherit;margin-top:6px;transition:opacity .2s}
   .btn-primary:hover{opacity:.9}
   .btn-primary:disabled{opacity:.5;cursor:not-allowed}
@@ -105,6 +109,15 @@
     <div class="trial-badge">
       🎁 <strong>7 dias grátis</strong> para testar tudo<br/>
       <span style="opacity:.8">Sem cartão de crédito · Cancele quando quiser</span>
+    </div>
+    <div class="field" id="field-escopo">
+      <label>Sua empresa atua em</label>
+      <div class="escopo-op">
+        <button type="button" data-v="saneamento" onclick="escolherEscopo(this)">🚰<b>Saneamento</b><span>redes, adutoras, ETE</span></button>
+        <button type="button" data-v="edificacao" onclick="escolherEscopo(this)">🏢<b>Edificações</b><span>residencial, comercial</span></button>
+        <button type="button" data-v="ambos" onclick="escolherEscopo(this)">🔀<b>Os dois</b><span>saneamento e edificações</span></button>
+      </div>
+      <div class="field-hint">O app mostra só as fichas e os controles da sua área. Dá para mudar depois em Dados da empresa.</div>
     </div>
     <button class="btn-google" onclick="loginGoogle()">
       <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
@@ -234,6 +247,7 @@ document.addEventListener("DOMContentLoaded", function(){
   if(!CONVITE) return;
   const emp = document.getElementById("signup-empresa");
   if(emp && emp.closest(".field")) emp.closest(".field").style.display = "none";
+  const esc = document.getElementById("field-escopo"); if(esc) esc.style.display = "none";
   document.querySelectorAll(".trial-badge").forEach(x=>x.style.display="none");
   const card = document.querySelector(".login-card") || document.body;
   const tabs = card.querySelector(".tabs");
@@ -247,6 +261,8 @@ document.addEventListener("DOMContentLoaded", function(){
 // ═══════════════════════════════════════════════════════════
 // CRIAR EMPRESA (tenant) + USUÁRIO no Firestore
 // ═══════════════════════════════════════════════════════════
+let ESCOPO = "";
+function escolherEscopo(b){ ESCOPO = b.dataset.v; document.querySelectorAll(".escopo-op button").forEach(x=>x.classList.toggle("on", x===b)); try{ localStorage.setItem("mgi_escopo_cadastro", ESCOPO); }catch(e){} }
 async function criarEmpresaEUsuario(user, nomeEmpresa, nomeUsuario){
   const agora = new Date();
   const fimTrial = new Date(agora.getTime() + TRIAL_DIAS*24*60*60*1000);
@@ -302,6 +318,7 @@ async function cadastrar(){
   const senha = document.getElementById("signup-senha").value;
 
   if(!empresa && !CONVITE){ showMsg("Informe o nome da empresa.", "error"); return; }
+  if(!ESCOPO && !CONVITE){ showMsg("Escolha se a empresa atua em saneamento, edificações ou nos dois.", "error"); document.getElementById("field-escopo").scrollIntoView({block:"center"}); return; }
   if(!nome){ showMsg("Informe seu nome.", "error"); return; }
   if(!email){ showMsg("Informe seu e-mail.", "error"); return; }
   if(senha.length < 6){ showMsg("A senha precisa de ao menos 6 caracteres.", "error"); return; }
